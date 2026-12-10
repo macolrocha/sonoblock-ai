@@ -1,0 +1,43 @@
+{
+  "version": "V026",
+  "name": "Optical Adaptation Optimized",
+  "status": "experimental_candidate",
+  "input_size": [
+    256,
+    256
+  ],
+  "normalization": 255.0,
+  "activation": "sigmoid",
+  "threshold": 0.8,
+  "min_area": 100,
+  "connectivity": 8,
+  "validation": {
+    "images": 450,
+    "positive": 338,
+    "negative": 112,
+    "dice": 81.8,
+    "sensitivity": 82.41,
+    "false_positives": 11,
+    "false_positive_rate": 9.82,
+    "complete_failures": 22,
+    "dice_below_50": 41
+  },
+  "synthetic_only": true,
+  "clinical_use": false,
+  "model_file": "SonoBlock_V026_Optical.onnx",
+  "sha256": "7f038aca1b7bd7bef5dc565f3787708dde5bfbd145e3dc6c92bae95a7093ffe0",
+  "opset": 17,
+  "input_shape": [
+    1,
+    1,
+    256,
+    256
+  ],
+  "output_shape": [
+    1,
+    1,
+    256,
+    256
+  ],
+  "output_type": "logits"
+}
