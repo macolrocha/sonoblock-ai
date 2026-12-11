@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width,initial-scale=1">
+<title>SonoBlock AI v0.21 Experimental</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#08111c;
+ color:#e5edf5;
+ font-family:system-ui,sans-serif;
+}
+main{
+ max-width:760px;
+ margin:auto;
+ padding:16px;
+}
+section{
+ background:#101d2b;
+ border:1px solid #26384a;
+ border-radius:14px;
+ padding:14px;
+ margin-bottom:14px;
+}
+h1{font-size:25px;margin:0}
+h2{font-size:18px;margin-top:0}
+small{color:#a3b5c7}
+.warn{
+ background:#392b16;
+ color:#fcd34d;
+ padding:12px;
+ border-radius:8px;
+ font-size:13px;
+ font-weight:bold;
+}
+button,select{
+ font:inherit;
+ color:#e5edf5;
+ background:#203c55;
+ border:1px solid #36536d;
+ border-radius:9px;
+ padding:12px;
+ margin:4px 0;
+}
+button:disabled,select:disabled{
+ opacity:.4;
+}
+button{cursor:pointer}
+select{width:100%}
+.primary{
+ background:#086c99;
+ width:100%;
+}
+.row{
+ display:flex;
+ flex-wrap:wrap;
+ gap:8px;
+ align-items:center;
+}
+.row button{flex:1}
+canvas{
+ width:100%;
+ height:auto;
+ display:block;
+ background:#000;
+ image-rendering:pixelated;
+ border-radius:8px;
+}
+.stage{
+ position:relative;
+ width:100%;
+ max-width:512px;
+ margin:auto;
+}
+#overlay{
+ position:absolute;
+ inset:0;
+}
+.legend{
+ display:flex;
+ align-items:center;
+ gap:10px;
+ padding:10px 0;
+ border-bottom:1px solid #26384a;
+}
+.swatch{
+ width:15px;
+ height:15px;
+ border-radius:3px;
+}
+.legend input{margin-left:auto}
+input[type=range]{width:100%}
+input[type=checkbox]{
+ width:20px;
+ height:20px;
+}
+pre{
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
+ font-size:12px;
+ line-height:1.6;
+}
+progress{width:100%}
+a{color:#7dd3fc}
+</style>
+</head>
+
+<body>
+<main>
+
+<section>
+<h1>SonoBlock AI</h1>
+<small>v0.21 Experimental | V027 MultiAnatomy</small>
+
+<p class="warn">
+MODELO SINTETICO - SEM USO CLINICO
+</p>
+
+<button id="load" class="primary">
+Carregar motor V027
+</button>
+
+<pre id="status">Motor nao carregado.</pre>
+</section>
+
+<section>
+<h2>Reference40 multianatomico</h2>
+
+<select id="sample" disabled></select>
+
+<div class="row">
+<button id="prev" disabled>Anterior</button>
+<button id="next" disabled>Proxima</button>
+</div>
+
+<p id="sampleInfo"></p>
+
+<div class="stage">
+<canvas id="original" width="256"
+height="256"></canvas>
+<canvas id="overlay" width="256"
+height="256"></canvas>
+</div>
+
+<p>
+Transparencia:
+<span id="alphaValue">45%</span>
+</p>
+
+<input id="alpha" type="range"
+min="0" max="100" value="45">
+
+<div id="legend"></div>
+
+<p>
+<label>
+<input id="showOverlay" type="checkbox" checked>
+Mostrar segmentacao
+</label>
+</p>
+
+<button id="infer" class="primary" disabled>
+Segmentar amostra
+</button>
+
+<pre id="sampleResult"></pre>
+</section>
+
+<section>
+<h2>Benchmark Reference40</h2>
+
+<p>
+40 imagens sinteticas.
+200 mascaras de referencia.
+Comparacao pixel por pixel.
+</p>
+
+<button id="benchmark" class="primary" disabled>
+Executar Reference40
+</button>
+
+<progress id="progress" value="0" max="40">
+</progress>
+
+<pre id="report">Aguardando benchmark.</pre>
+
+<div class="row">
+<button id="copy" disabled>Copiar resultado</button>
+<button id="save" disabled>Exportar JSON</button>
+</div>
+</section>
+
+<section>
+<h2>Limitacoes</h2>
+<p>
+Modelo treinado com dados sinteticos.
+Nao validado para uso clinico.
+</p>
+<p>
+No teste sintetico reservado, foram observadas
+9 falhas completas de segmentacao arterial.
+</p>
+<p>
+Camera, estabilidade temporal e pulsatilidade
+arterial ainda nao integradas.
+</p>
+<a href="./index.html">
+Voltar ao aplicativo anterior
+</a>
+</section>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+
+<script src="./sonoblock-v027-optimized.js"></script>
+
+<script>
+'use strict';
+
+const q=id=>document.getElementById(id);
+
+const N=65536;
+const C=5;
+
+const REF_SHA=
+'d3185fa3ed0d63ba4a210e726fb9cc99327a85b63a4ec5eb7255f5142f41606b';
+
+const CONFIG_SHA=
+'f1762688007d129d0b1fc52411a6e730601cf8c635eb271af6c72ddc4173cfa8';
+
+const MODEL_SHA=
+'c1cd493da8b74d18405f6445a8685001c5132a7b1020207c043876234de4409e';
+
+let engine=null;
+let cfg=null;
+let bank=null;
+let currentImage=null;
+let currentMasks=null;
+let busy=false;
+let finalReport=null;
+
+const visible=[true,true,true,true,true];
+
+function controls(){
+
+ const ready=!!(engine&&cfg&&bank);
+
+ q('load').disabled=busy||ready;
+
+ for(const id of [
+  'sample','prev','next','infer','benchmark'
+ ]){
+  q(id).disabled=busy||!ready;
+ }
+
+ q('copy').disabled=busy||!finalReport;
+ q('save').disabled=busy||!finalReport;
+}
+
+async function verifiedJSON(url,expected){
+
+ const r=await fetch(url,{cache:'no-cache'});
+
+ if(!r.ok)throw Error('HTTP '+r.status);
+
+ const bytes=await r.arrayBuffer();
+
+ const digest=await crypto.subtle.digest(
+  'SHA-256',bytes
+ );
+
+ const sha=Array.from(
+  new Uint8Array(digest),
+  x=>x.toString(16).padStart(2,'0')
+ ).join('');
+
+ if(sha!==expected){
+  throw Error('SHA256 Reference40 divergente');
+ }
+
+ return JSON.parse(
+  new TextDecoder().decode(bytes)
+ );
+}
+
+async function decodePNG(encoded,isMask=false){
+
+ const img=new Image();
+
+ img.src='data:image/png;base64,'+encoded;
+
+ await new Promise((resolve,reject)=>{
+
+  img.onload=resolve;
+  img.onerror=()=>reject(
+   Error('PNG invalido')
+  );
+
+  if(img.complete&&img.naturalWidth){
+   resolve();
+  }
+ });
+
+ if(
+  img.naturalWidth!==256||
+  img.naturalHeight!==256
+ ){
+  throw Error('Dimensao PNG invalida');
+ }
+
+ const canvas=document.createElement('canvas');
+
+ canvas.width=canvas.height=256;
+
+ const ctx=canvas.getContext(
+  '2d',{willReadFrequently:true}
+ );
+
+ ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(img,0,0);
+
+ const rgba=ctx.getImageData(
+  0,0,256,256
+ ).data;
+
+ const output=new Uint8Array(N);
+
+ for(let i=0;i<N;i++){
+
+  const k=i*4;
+  const v=rgba[k];
+
+  if(
+   rgba[k+1]!==v||
+   rgba[k+2]!==v||
+   rgba[k+3]!==255
+  ){
+   throw Error('PNG nao monocromatico');
+  }
+
+  if(isMask&&v!==0&&v!==255){
+   throw Error('Mascara nao binaria');
+  }
+
+  output[i]=isMask?(v===255?1:0):v;
+ }
+
+ return output;
+}
+
+function drawOriginal(image){
+
+ const ctx=q('original').getContext('2d');
+
+ const im=ctx.createImageData(256,256);
+
+ for(let i=0;i<N;i++){
+
+  const k=i*4;
+
+  im.data[k]=image[i];
+  im.data[k+1]=image[i];
+  im.data[k+2]=image[i];
+  im.data[k+3]=255;
+ }
+
+ ctx.putImageData(im,0,0);
+}
+
+function render(){
+
+ const ctx=q('overlay').getContext('2d');
+
+ ctx.clearRect(0,0,256,256);
+
+ if(!currentMasks||!q('showOverlay').checked){
+  return;
+ }
+
+ const alpha=Math.round(
+  Number(q('alpha').value)*255/100
+ );
+
+ const im=ctx.createImageData(256,256);
+
+ for(let c=0;c<C;c++){
+
+  if(!visible[c])continue;
+
+  const color=parseInt(
+   cfg.classes[c].color.slice(1),16
+  );
+
+  for(let i=0;i<N;i++){
+
+   if(!currentMasks[c][i])continue;
+
+   const k=i*4;
+
+   im.data[k]=(color>>16)&255;
+   im.data[k+1]=(color>>8)&255;
+   im.data[k+2]=color&255;
+   im.data[k+3]=alpha;
+  }
+ }
+
+ ctx.putImageData(im,0,0);
+}
+
+function buildLegend(){
+
+ q('legend').replaceChildren();
+
+ cfg.classes.forEach((cl,c)=>{
+
+  const label=document.createElement('label');
+  label.className='legend';
+
+  const color=document.createElement('span');
+  color.className='swatch';
+  color.style.background=cl.color;
+
+  const name=document.createElement('span');
+  name.textContent=cl.name;
+
+  const check=document.createElement('input');
+  check.type='checkbox';
+  check.checked=visible[c];
+
+  check.onchange=()=>{
+
+   visible[c]=check.checked;
+   render();
+  };
+
+  label.append(color,name,check);
+  q('legend').append(label);
+ });
+}
+
+async function showSample(){
+
+ const s=bank.samples[
+  Number(q('sample').value)
+ ];
+
+ currentMasks=null;
+ render();
+
+ currentImage=await decodePNG(s.image_png);
+
+ drawOriginal(currentImage);
+
+ q('sampleInfo').textContent=
+  s.id+' | '+
+  (s.negative?'Negativa':'Positiva');
+
+ q('sampleResult').textContent=
+  'Amostra pronta para segmentacao.';
+}
+
+q('load').onclick=async()=>{
+
+ if(busy)return;
+
+ busy=true;
+ controls();
+
+ try{
+
+  q('status').textContent=
+   'Carregando ONNX Runtime Web...';
+
+  if(!globalThis.ort){
+   throw Error('ONNX Runtime indisponivel');
+  }
+
+  ort.env.wasm.numThreads=1;
+
+  ort.env.wasm.wasmPaths=
+   'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
+
+  engine=new SonoBlockV027.Engine();
+
+  cfg=await engine.load('./');
+
+  q('status').textContent=
+   'Modelo e configuracao verificados.';
+
+  bank=await verifiedJSON(
+   './SonoBlock_V027_Reference40.json',
+   REF_SHA
+  );
+
+  if(
+   bank.version!=='V027'||
+   bank.synthetic_only!==true||
+   bank.clinical_use!==false||
+   bank.dataset!=='validation'||
+   bank.onnx_sha256!==MODEL_SHA||
+   bank.config_sha256!==CONFIG_SHA||
+   bank.samples.length!==40||
+   bank.samples.filter(s=>s.negative).length!==10||
+   new Set(bank.samples.map(s=>s.id)).size!==40||
+   bank.samples.some(s=>
+    s.expected_masks.length!==5||
+    s.ground_truth_masks.length!==5
+   )
+  ){
+   throw Error('Reference40 incompativel');
+  }
+
+  q('sample').replaceChildren(
+   ...bank.samples.map((s,i)=>
+    new Option(
+     (i+1)+' - '+s.id+
+     (s.negative?' - negativa':' - positiva'),
+     i
+    )
+   )
+  );
+
+  buildLegend();
+
+  await showSample();
+
+  q('status').textContent=
+   'V027 carregada.\n'+
+   'ONNX Runtime Web 1.20.1 | WASM\n'+
+   'Modelo, configuracao e Reference40: SHA256 OK\n'+
+   '40 imagens disponiveis.';
+
+ }catch(e){
+
+  q('status').textContent='Erro: '+e.message;
+
+  try{
+   if(engine)await engine.release();
+  }catch(_){}
+
+  engine=null;
+  cfg=null;
+  bank=null;
+
+ }finally{
+
+  busy=false;
+  controls();
+ }
+};
+
+async function navigate(delta=0){
+
+ if(busy||!bank)return;
+
+ busy=true;
+ controls();
+
+ try{
+
+  const i=Number(q('sample').value);
+
+  q('sample').value=String(
+   (i+delta+40)%40
+  );
+
+  await showSample();
+
+ }catch(e){
+
+  q('sampleResult').textContent=e.message;
+
+ }finally{
+
+  busy=false;
+  controls();
+ }
+}
+
+q('sample').onchange=()=>navigate();
+q('prev').onclick=()=>navigate(-1);
+q('next').onclick=()=>navigate(1);
+
+q('alpha').oninput=()=>{
+
+ q('alphaValue').textContent=
+  q('alpha').value+'%';
+
+ render();
+};
+
+q('showOverlay').onchange=render;
+
+q('infer').onclick=async()=>{
+
+ if(busy||!currentImage)return;
+
+ busy=true;
+ controls();
+
+ try{
+
+  const r=await engine.infer(currentImage);
+
+  currentMasks=r.masks;
+
+  render();
+
+  q('sampleResult').textContent=
+   'Inferencia: '+r.inferenceMs.toFixed(2)+' ms\n'+
+   'Motor completo: '+r.totalMs.toFixed(2)+' ms\n'+
+   'Conflitos resolvidos: '+r.conflicts;
+
+ }catch(e){
+
+  currentMasks=null;
+  render();
+
+  q('sampleResult').textContent=
+   'Erro: '+e.message;
+
+ }finally{
+
+  busy=false;
+  controls();
+ }
+};
+
+q('benchmark').onclick=async()=>{
+
+ if(busy||!bank)return;
+
+ busy=true;
+ finalReport=null;
+ controls();
+
+ q('progress').value=0;
+
+ const stats=cfg.classes.map(cl=>({
+  name:cl.name,
+  positive:0,
+  negative:0,
+  diceSum:0,
+  sensitivitySum:0,
+  fp:0,
+  failures:0,
+  noIntersection:0,
+  disagreements:0
+ }));
+
+ let globalFP=0;
+ let globalNeg=0;
+ let overlaps=0;
+ let conflicts=0;
+ let inferenceSum=0;
+ let totalSum=0;
+
+ const rows=[];
+
+ try{
+
+  q('report').textContent='Aquecimento...';
+
+  const warm=await decodePNG(
+   bank.samples[0].image_png
+  );
+
+  await engine.infer(warm);
+
+  for(let i=0;i<40;i++){
+
+   const s=bank.samples[i];
+
+   const image=await decodePNG(s.image_png);
+
+   const r=await engine.infer(image);
+
+   inferenceSum+=r.inferenceMs;
+   totalSum+=r.totalMs;
+   conflicts+=r.conflicts;
+
+   let anyPred=false;
+   let anyGT=false;
+   let sampleDiff=0;
+
+   for(let c=0;c<C;c++){
+
+    const gt=await decodePNG(
+     s.ground_truth_masks[c],true
+    );
+
+    const expected=await decodePNG(
+     s.expected_masks[c],true
+    );
+
+    const pred=r.masks[c];
+
+    let p=0,g=0,hit=0,diff=0;
+
+    for(let j=0;j<N;j++){
+
+     p+=pred[j];
+     g+=gt[j];
+     hit+=pred[j]*gt[j];
+
+     if(pred[j]!==expected[j])diff++;
+    }
+
+    const st=stats[c];
+
+    st.disagreements+=diff;
+    sampleDiff+=diff;
+
+    anyPred=anyPred||p>0;
+    anyGT=anyGT||g>0;
+
+    if(g>0){
+
+     st.positive++;
+     st.diceSum+=2*hit/(p+g);
+     st.sensitivitySum+=hit/g;
+
+     if(p===0)st.failures++;
+     if(hit===0)st.noIntersection++;
+
+    }else{
+
+     st.negative++;
+
+     if(p>0)st.fp++;
+    }
+   }
+
+   if(s.negative!==!anyGT){
+    throw Error('Referencia negativa inconsistente');
+   }
+
+   if(!anyGT){
+
+    globalNeg++;
+
+    if(anyPred)globalFP++;
+   }
+
+   for(let j=0;j<N;j++){
+
+    let count=0;
+
+    for(let c=0;c<C;c++){
+     count+=r.masks[c][j];
+    }
+
+    if(count>1)overlaps++;
+   }
+
+   rows.push({
+    id:s.id,
+    disagreements:sampleDiff,
+    inferenceMs:r.inferenceMs,
+    totalMs:r.totalMs
+   });
+
+   q('sample').value=String(i);
+
+   currentImage=image;
+   currentMasks=r.masks;
+
+   drawOriginal(image);
+   render();
+
+   q('sampleInfo').textContent=s.id;
+
+   q('sampleResult').textContent=
+    'Amostra do benchmark '+(i+1)+'/40';
+
+   q('progress').value=i+1;
+
+   q('report').textContent=
+    'Processadas '+(i+1)+'/40';
+
+   await new Promise(
+    resolve=>setTimeout(resolve,0)
+   );
+  }
+
+  const classes=stats.map(st=>({
+   name:st.name,
+   dice:100*st.diceSum/st.positive,
+   sensitivity:100*st.sensitivitySum/st.positive,
+   positive:st.positive,
+   negative:st.negative,
+   falsePositives:st.fp,
+   completeFailures:st.failures,
+   noIntersection:st.noIntersection,
+   disagreements:st.disagreements
+  }));
+
+  const disagreements=classes.reduce(
+   (sum,c)=>sum+c.disagreements,0
+  );
+
+  const diceMean=classes.reduce(
+   (sum,c)=>sum+c.dice,0
+  )/C;
+
+  finalReport={
+   version:'0.21-experimental',
+   model:'V027',
+   syntheticOnly:true,
+   clinicalUse:false,
+   runtime:'onnxruntime-web@1.20.1',
+   provider:'wasm',
+   threads:1,
+   userAgent:navigator.userAgent,
+   images:40,
+   comparedValues:40*C*N,
+   disagreements,
+   agreementPercent:
+    100*(1-disagreements/(40*C*N)),
+   diceMean,
+   globalFP,
+   globalNeg,
+   overlaps,
+   conflicts,
+   inferenceMeanMs:inferenceSum/40,
+   engineMeanMs:totalSum/40,
+   approved:disagreements===0&&overlaps===0,
+   classes,
+   rows
+  };
+
+  const lines=[
+   'SONOBLOCK V027 - REFERENCE40 WEB',
+   'Imagens: 40',
+   'Mascaras: 200',
+   'Valores: '+finalReport.comparedValues,
+   'Discordancias: '+disagreements,
+   'Concordancia: '+
+    finalReport.agreementPercent.toFixed(8)+'%',
+   'Dice global: '+diceMean.toFixed(2)+'%',
+   'FP global: '+globalFP+'/'+globalNeg,
+   'Sobreposicoes: '+overlaps,
+   'Conflitos resolvidos: '+conflicts,
+   'Inferencia media: '+
+    finalReport.inferenceMeanMs.toFixed(2)+' ms',
+   'Motor completo: '+
+    finalReport.engineMeanMs.toFixed(2)+' ms',
+   ''
+  ];
+
+  for(const c of classes){
+
+   lines.push(
+    c.name,
+    'Dice: '+c.dice.toFixed(2)+'%',
+    'Sensibilidade: '+c.sensitivity.toFixed(2)+'%',
+    'FP: '+c.falsePositives+'/'+c.negative,
+    'Falhas: '+c.completeFailures,
+    'Discordancias: '+c.disagreements,
+    ''
+   );
+  }
+
+  lines.push(
+   finalReport.approved?
+    'EQUIVALENCIA WEB APROVADA':
+    'DIVERGENCIAS REQUEREM INVESTIGACAO'
+  );
+
+  q('report').textContent=lines.join('\n');
+
+ }catch(e){
+
+  finalReport=null;
+
+  q('report').textContent+=
+   '\nErro: '+e.message;
+
+ }finally{
+
+  busy=false;
+  controls();
+ }
+};
+
+q('copy').onclick=async()=>{
+
+ try{
+
+  await navigator.clipboard.writeText(
+   q('report').textContent
+  );
+
+  q('copy').textContent='Copiado';
+
+ }catch(e){
+
+  alert(
+   'Selecione e copie manualmente o resultado.'
+  );
+ }
+};
+
+q('save').onclick=()=>{
+
+ if(!finalReport)return;
+
+ const blob=new Blob(
+  [JSON.stringify(finalReport,null,2)],
+  {type:'application/json'}
+ );
+
+ const url=URL.createObjectURL(blob);
+
+ const a=document.createElement('a');
+
+ a.href=url;
+ a.download='SonoBlock_V027_Web_Benchmark.json';
+
+ document.body.append(a);
+ a.click();
+ a.remove();
+
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+
+controls();
+</script>
+</body>
+</html>
