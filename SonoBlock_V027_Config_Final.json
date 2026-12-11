@@ -1,0 +1,132 @@
+{
+  "version": "V027",
+  "name": "SonoBlock MultiAnatomy Recovery",
+  "status": "frozen_before_reserved_test",
+  "synthetic_only": true,
+  "clinical_use": false,
+  "input_size": [
+    256,
+    256
+  ],
+  "input_channels": 1,
+  "output_channels": 5,
+  "normalization": 255.0,
+  "activation": "sigmoid",
+  "connectivity": 8,
+  "best_epoch": 7,
+  "model_file": "SonoBlock_V027_best.pth",
+  "model_sha256": "eae81be9fff2b8ba2e13a53fb00c17de0bea933e9b2a2be8f96dfee38f51074a",
+  "classes": [
+    {
+      "id": 0,
+      "name": "Plexo braquial",
+      "threshold": 0.6,
+      "min_area": 50,
+      "color": "#FFFF00"
+    },
+    {
+      "id": 1,
+      "name": "Escaleno anterior",
+      "threshold": 0.7,
+      "min_area": 200,
+      "color": "#00FF00"
+    },
+    {
+      "id": 2,
+      "name": "Escaleno médio",
+      "threshold": 0.7,
+      "min_area": 200,
+      "color": "#00FFFF"
+    },
+    {
+      "id": 3,
+      "name": "Esternocleidomastoideo",
+      "threshold": 0.7,
+      "min_area": 100,
+      "color": "#66AAFF"
+    },
+    {
+      "id": 4,
+      "name": "Artéria",
+      "threshold": 0.6,
+      "min_area": 20,
+      "color": "#FF0000"
+    }
+  ],
+  "conflict_resolution": {
+    "enabled": true,
+    "strategy": "B",
+    "method": "normalized_margin",
+    "formula": "(P-T)/(1-T)",
+    "eligible_classes_only": true,
+    "tie_break": "lowest_class_id"
+  },
+  "temporal_analysis": {
+    "enabled": false,
+    "arterial_pulsatility": "pending",
+    "preserve_physiological_motion": true
+  },
+  "validation": {
+    "dice_medio": 90.78775050082479,
+    "fp_global": 26,
+    "negativas_globais": 70,
+    "falhas": 2,
+    "conflitos": 0,
+    "classes": [
+      {
+        "classe": "Plexo braquial",
+        "dice": 94.75794978885435,
+        "sensibilidade": 94.72656549790378,
+        "fp": 0,
+        "negativas": 70,
+        "falhas": 0,
+        "sem_intersecao": 0,
+        "dice_abaixo_50": 0
+      },
+      {
+        "classe": "Escaleno anterior",
+        "dice": 83.08254993542741,
+        "sensibilidade": 77.96143242739225,
+        "fp": 1,
+        "negativas": 70,
+        "falhas": 0,
+        "sem_intersecao": 1,
+        "dice_abaixo_50": 8
+      },
+      {
+        "classe": "Escaleno médio",
+        "dice": 88.65214047565915,
+        "sensibilidade": 91.13036597593776,
+        "fp": 4,
+        "negativas": 70,
+        "falhas": 0,
+        "sem_intersecao": 0,
+        "dice_abaixo_50": 2
+      },
+      {
+        "classe": "Esternocleidomastoideo",
+        "dice": 92.4450674204949,
+        "sensibilidade": 93.36332402268172,
+        "fp": 4,
+        "negativas": 70,
+        "falhas": 0,
+        "sem_intersecao": 0,
+        "dice_abaixo_50": 3
+      },
+      {
+        "classe": "Artéria",
+        "dice": 95.00104488368805,
+        "sensibilidade": 95.75119137269482,
+        "fp": 20,
+        "negativas": 91,
+        "falhas": 2,
+        "sem_intersecao": 2,
+        "dice_abaixo_50": 4
+      }
+    ]
+  },
+  "reserved_test": {
+    "images": 450,
+    "used": false
+  }
+}

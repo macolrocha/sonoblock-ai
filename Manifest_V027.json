@@ -1,0 +1,34 @@
+{
+  "version": "V027",
+  "project": "SonoBlock AI",
+  "status": "experimental_deployment",
+  "synthetic_only": true,
+  "clinical_use": false,
+  "files": [
+    {
+      "name": "SonoBlock_V027_MultiAnatomy.onnx",
+      "bytes": 1934740,
+      "sha256": "c1cd493da8b74d18405f6445a8685001c5132a7b1020207c043876234de4409e"
+    },
+    {
+      "name": "SonoBlock_V027_Config_Final.json",
+      "bytes": 2994,
+      "sha256": "f1762688007d129d0b1fc52411a6e730601cf8c635eb271af6c72ddc4173cfa8"
+    },
+    {
+      "name": "SonoBlock_V027_Reference40.json",
+      "bytes": 2485916,
+      "sha256": "d3185fa3ed0d63ba4a210e726fb9cc99327a85b63a4ec5eb7255f5142f41606b"
+    }
+  ],
+  "benchmark": {
+    "reserved_test_dice": 90.8,
+    "reference40_dice": 90.98,
+    "reference40_agreement": 100.0,
+    "reference40_disagreements": 0,
+    "reserved_test_arterial_failures": 9,
+    "browser_validation": "pending",
+    "real_ultrasound_validation": "pending",
+    "arterial_pulsatility": "pending"
+  }
+}
