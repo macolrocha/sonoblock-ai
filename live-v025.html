@@ -1,0 +1,2906 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport"
+content="width=device-width, initial-scale=1,
+viewport-fit=cover">
+
+<title>SonoBlock AI v0.25 Optical Capture Assistant</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{
+    margin:0;
+    background:#09121e;
+    color:#e5edf6;
+    font-family:system-ui,-apple-system,sans-serif;
+}
+
+main{
+    max-width:760px;
+    margin:auto;
+    padding:14px;
+    padding-bottom:40px;
+}
+
+h1{
+    font-size:25px;
+    margin:8px 0;
+}
+
+h2{
+    font-size:17px;
+    margin:8px 0 12px;
+}
+
+p{
+    font-size:13px;
+    line-height:1.5;
+}
+
+small{
+    color:#9caec2;
+}
+
+.panel{
+    background:#121e2d;
+    border:1px solid #29384b;
+    border-radius:14px;
+    padding:13px;
+    margin:12px 0;
+}
+
+.warning{
+    background:#342b15;
+    border:1px solid #a47c26;
+    color:#ffe1a0;
+    padding:12px;
+    border-radius:10px;
+    font-size:13px;
+    line-height:1.5;
+}
+
+.buttons{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin:10px 0;
+}
+
+button{
+    flex:1;
+    min-width:120px;
+    padding:13px 10px;
+    background:#087ba6;
+    color:white;
+    border:0;
+    border-radius:9px;
+    font-size:14px;
+    font-weight:600;
+    touch-action:manipulation;
+}
+
+button.secondary{
+    background:#2a394d;
+}
+
+button:disabled{
+    opacity:.35;
+}
+
+video,canvas{
+    display:block;
+    width:100%;
+    background:#020509;
+    border-radius:8px;
+}
+
+.preview{
+    position:relative;
+    overflow:hidden;
+    background:#020509;
+    border-radius:8px;
+}
+
+#video{
+    width:100%;
+    height:auto;
+    aspect-ratio:16/9;
+    object-fit:contain;
+}
+
+#roiOverlay{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    background:transparent;
+    pointer-events:none;
+}
+
+#output{
+    aspect-ratio:1;
+    max-width:520px;
+    margin:auto;
+}
+
+.metrics{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+}
+
+.metric{
+    background:#1b2a3c;
+    padding:10px;
+    border-radius:9px;
+    min-width:0;
+}
+
+.metric span{
+    display:block;
+    font-size:11px;
+    color:#aebed0;
+}
+
+.metric strong{
+    display:block;
+    font-size:19px;
+    margin-top:4px;
+    overflow-wrap:anywhere;
+}
+
+.classrow{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:11px 0;
+    border-bottom:1px solid #29384b;
+    font-size:13px;
+}
+
+.dot{
+    width:13px;
+    height:13px;
+    border-radius:3px;
+    flex-shrink:0;
+}
+
+.area{
+    margin-left:auto;
+    white-space:nowrap;
+    color:#aebed0;
+    font-variant-numeric:tabular-nums;
+}
+
+input[type=checkbox]{
+    width:20px;
+    height:20px;
+    accent-color:#38bdf8;
+}
+
+input[type=range]{
+    width:100%;
+    accent-color:#38bdf8;
+    margin:10px 0;
+}
+
+label{
+    font-size:13px;
+}
+
+#status{
+    white-space:pre-wrap;
+    overflow-wrap:anywhere;
+    color:#7dd3fc;
+    font-size:13px;
+    line-height:1.5;
+}
+
+#report{
+    width:100%;
+    min-height:150px;
+    background:#080f18;
+    color:#e5edf6;
+    border:1px solid #344359;
+    border-radius:8px;
+    padding:10px;
+    font-size:12px;
+}
+
+a{
+    color:#7dd3fc;
+}
+
+
+.optical-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px;
+    margin-top:14px;
+}
+
+.optical-item{
+    background:#1b2a3c;
+    border-radius:8px;
+    padding:10px;
+    min-width:0;
+}
+
+.optical-item span{
+    display:block;
+    color:#aebed0;
+    font-size:11px;
+}
+
+.optical-item strong{
+    display:block;
+    margin-top:5px;
+    font-size:17px;
+    font-variant-numeric:tabular-nums;
+    overflow-wrap:anywhere;
+}
+
+details summary{
+    cursor:pointer;
+    font-weight:600;
+    padding:8px 0;
+}
+
+.marker-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px;
+}
+
+.marker-grid button{
+    min-width:0;
+    font-size:12px;
+}
+
+#markerStatus{
+    font-size:12px;
+    color:#7dd3fc;
+    white-space:pre-wrap;
+    margin-top:12px;
+}
+
+#windowInfo{
+    color:#aebed0;
+    font-size:12px;
+}
+
+
+#recognitionButton{
+    width:100%;
+    min-height:54px;
+    background:#15803d;
+    font-size:16px;
+}
+
+#recognitionButton.active{
+    background:#a52d38;
+}
+
+#recognitionStatus{
+    font-weight:700;
+    font-size:15px;
+    color:#aebed0;
+    margin:10px 0;
+}
+
+#recognitionStatus.active{
+    color:#4ade80;
+}
+
+#recognitionHint{
+    color:#aebed0;
+    font-size:12px;
+    line-height:1.5;
+}
+
+
+#observerStatus{
+    font-size:17px;
+    font-weight:700;
+    color:#aebed0;
+    margin:10px 0;
+}
+
+#observerStatus[data-state="no_alert"]{
+    color:#86efac;
+}
+
+#observerStatus[data-state="attention"]{
+    color:#facc15;
+}
+
+#observerStatus[data-state="multiple_alerts"]{
+    color:#fb923c;
+}
+
+#observerStatus[data-state="unavailable"]{
+    color:#aebed0;
+}
+
+#observerReasons{
+    font-size:13px;
+    min-height:20px;
+    color:#e5edf6;
+}
+
+.observer-note{
+    color:#aebed0;
+    font-size:12px;
+    line-height:1.5;
+}
+
+.observer-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px;
+    margin-top:12px;
+}
+
+
+.regional-map{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:4px;
+    margin:12px 0;
+}
+
+.regional-cell{
+    min-height:44px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:#1b2a3c;
+    border:1px solid #475569;
+    border-radius:5px;
+    font-size:12px;
+}
+
+.regional-cell.alert{
+    background:#594016;
+    border-color:#fbbf24;
+    color:#fde68a;
+}
+
+.regional-cell.unavailable{
+    opacity:.45;
+}
+
+#regionalStatus{
+    font-size:15px;
+    font-weight:700;
+}
+
+#regionalStatus[data-state="possible_optical_interference"]{
+    color:#fbbf24;
+}
+
+#regionalStatus[data-state="no_alert"]{
+    color:#cbd5e1;
+}
+
+</style>
+
+
+<style>
+#stabilityPanel {
+    margin: 12px 0;
+    padding: 14px;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    background: #142030;
+    color: #e2e8f0;
+}
+#stabilityPanel h3 {
+    margin: 0 0 12px;
+    font-size: 16px;
+}
+.stabilityGrid {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 12px;
+}
+.stabilityLabel {
+    color: #aabbd0;
+    font-size: 12px;
+}
+.stabilityValue {
+    font-size: 21px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+#stabilityGraph {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 12px 0;
+    background: transparent;
+}
+#stabilityPanel small {
+    display: block;
+    color: #aabbd0;
+    line-height: 1.5;
+}
+</style>
+
+</head>
+
+<body>
+
+<main>
+
+<h1>SonoBlock AI v0.25</h1>
+
+<small>Optical Capture Assistant — V027</small>
+
+<div class="warning">
+PROTOTIPO EXPERIMENTAL — SEM USO CLINICO.
+Modelo treinado com imagens sinteticas.
+Nao utilizar para orientar agulhas, identificar
+estruturas em pacientes ou tomar decisoes clinicas.
+</div>
+
+<section class="panel">
+
+<h2>Controle do motor</h2>
+
+<div class="buttons">
+
+<button id="load">
+Carregar motor V027
+</button>
+
+<button id="start" disabled>
+Iniciar camera
+</button>
+
+<button id="stop" class="secondary" disabled>
+Parar camera
+</button>
+
+</div>
+
+<div id="status">Motor ainda nao carregado.</div>
+
+</section>
+
+<section class="panel">
+
+<h2>Reconhecimento anatomico</h2>
+
+<div id="recognitionStatus"
+role="status" aria-live="polite">
+DESATIVADO
+</div>
+
+<button id="recognitionButton"
+aria-pressed="false" disabled>
+Ativar reconhecimento
+</button>
+
+<p id="recognitionHint">
+Inicie a camera primeiro.
+</p>
+
+</section>
+
+
+
+<section id="stabilityPanel">
+    <h3>Estabilidade optica</h3>
+
+    <div class="stabilityGrid">
+        <div>
+            <div class="stabilityLabel">
+                Variacao global atual (MAD)
+            </div>
+            <div class="stabilityValue"
+                 id="stabilityCurrent">—</div>
+        </div>
+
+        <div>
+            <div class="stabilityLabel">
+                Media recente (5 s)
+            </div>
+            <div class="stabilityValue"
+                 id="stabilityMean">—</div>
+        </div>
+    </div>
+
+    <svg id="stabilityGraph"
+         viewBox="0 0 320 112"
+         role="img"
+         aria-label="Historico da variacao optica">
+
+        <g stroke="#334155"
+           stroke-dasharray="3 4">
+            <line x1="8" y1="12" x2="312" y2="12"/>
+            <line x1="8" y1="52" x2="312" y2="52"/>
+            <line x1="8" y1="92" x2="312" y2="92"/>
+        </g>
+
+        <path id="stabilityTrace"
+              fill="none"
+              stroke="#60a5fa"
+              stroke-width="2"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+              d=""/>
+
+        <g fill="#aabbd0" font-size="10">
+            <text x="8" y="10"
+                  id="stabilityScale">—</text>
+            <text x="8" y="108">-5 s</text>
+            <text x="145" y="108">-2,5 s</text>
+            <text x="280" y="108">Agora</text>
+        </g>
+    </svg>
+
+    <div class="stabilityGrid">
+        <div>
+            <div class="stabilityLabel">
+                Regiao mais variavel
+            </div>
+            <div class="stabilityValue"
+                 id="stabilityRegion">—</div>
+        </div>
+
+        <div>
+            <div class="stabilityLabel">
+                Intervalo entre quadros
+            </div>
+            <div class="stabilityValue"
+                 id="stabilityInterval">—</div>
+        </div>
+    </div>
+
+    <p id="stabilityStatus">
+        Aguardando quadros consecutivos.
+    </p>
+
+    <small>
+        Indicador experimental de variacao de intensidade.
+        Escala MAD: 0 a 255. O grafico possui escala
+        vertical adaptativa. Nao representa qualidade
+        diagnostica ou estabilidade anatomica.
+        Movimentos fisiologicos podem produzir variacoes.
+        Considere o intervalo entre quadros ao comparar
+        os modos ON e OFF.
+    </small>
+</section>
+
+<section class="panel" id="observerPanel">
+
+<h2>Observador optico experimental</h2>
+
+<div id="observerStatus"
+     data-state="unavailable">
+INDISPONIVEL
+</div>
+
+<p id="observerReasons">
+Aguardando avaliacao optica.
+</p>
+
+<div class="observer-grid">
+
+<div class="optical-item">
+<span>Tempo da avaliacao (ms)</span>
+<strong id="observerTime">—</strong>
+</div>
+
+<div class="optical-item">
+<span>Quadros com alerta (%)</span>
+<strong id="observerRate">—</strong>
+</div>
+
+</div>
+
+<details>
+
+<summary>Estatisticas do observador</summary>
+
+<div class="observer-grid">
+
+<div class="optical-item">
+<span>Quadros registrados</span>
+<strong id="observerFrames">0</strong>
+</div>
+
+<div class="optical-item">
+<span>Avaliacoes disponiveis</span>
+<strong id="observerAvailable">0</strong>
+</div>
+
+<div class="optical-item">
+<span>Avaliacoes indisponiveis</span>
+<strong id="observerUnavailable">0</strong>
+</div>
+
+<div class="optical-item">
+<span>Quadros com alertas</span>
+<strong id="observerAlerts">0</strong>
+</div>
+
+<div class="optical-item">
+<span>Multiplos alertas</span>
+<strong id="observerMultiple">0</strong>
+</div>
+
+<div class="optical-item">
+<span>Falhas do observador</span>
+<strong id="observerErrors">0</strong>
+</div>
+
+</div>
+
+<p class="observer-note">
+Estatisticas da janela de telemetria
+na revisao atual da ROI.
+Incluem capturas com reconhecimento
+ativado e desativado.
+</p>
+
+</details>
+
+<p class="observer-note">
+A ausencia de alertas nao confirma
+uma imagem de ultrassom valida.
+O observador nao controla o reconhecimento
+nem modifica as mascaras anatomicas.
+</p>
+
+</section>
+
+<section class="panel">
+
+<h2>Camera e regiao de interesse</h2>
+
+<div class="preview">
+
+<video id="video"
+muted playsinline autoplay></video>
+
+<canvas id="roiOverlay"></canvas>
+
+</div>
+
+<p>
+Posicione a regiao de interesse sobre uma
+imagem sintetica exibida em outro monitor.
+</p>
+
+<label>
+Posicao horizontal:
+<span id="xValue">50%</span>
+</label>
+
+<input id="roiX" type="range"
+min="0" max="100" value="50">
+
+<label>
+Posicao vertical:
+<span id="yValue">50%</span>
+</label>
+
+<input id="roiY" type="range"
+min="0" max="100" value="50">
+
+<label>
+Tamanho da ROI:
+<span id="sizeValue">100%</span>
+</label>
+
+<input id="roiSize" type="range"
+min="20" max="100" value="100">
+
+<button id="resetROI" class="secondary">
+Centralizar ROI
+</button>
+
+</section>
+
+
+<section class="panel">
+
+<h2>Assistente optico regional</h2>
+
+<div id="regionalStatus"
+     data-state="unavailable">
+INDISPONIVEL
+</div>
+
+<p id="regionalGuidance">
+Aguardando captura.
+</p>
+
+<label>
+<input id="showRegional"
+       type="checkbox" checked>
+Mostrar grade optica sobre a ROI
+</label>
+
+<div id="regionalMap"
+     class="regional-map"></div>
+
+<div class="observer-grid">
+
+<div class="optical-item">
+<span>Regioes sinalizadas</span>
+<strong id="regionalCount">—</strong>
+</div>
+
+<div class="optical-item">
+<span>Tempo regional (ms)</span>
+<strong id="regionalTime">—</strong>
+</div>
+
+<div class="optical-item">
+<span>Quadros com alerta (%)</span>
+<strong id="regionalRate">—</strong>
+</div>
+
+<div class="optical-item">
+<span>Falhas regionais</span>
+<strong id="regionalErrors">0</strong>
+</div>
+
+</div>
+
+<p class="observer-note">
+Classificador experimental validado apenas
+com imagens sinteticas. Os escores nao sao
+probabilidades calibradas. A ausencia de alertas
+nao confirma ultrassom valido.
+</p>
+
+<p class="observer-note">
+A grade nao modifica mascaras nem controla
+automaticamente o reconhecimento.
+</p>
+
+</section>
+
+<section class="panel">
+
+<h2>Segmentacao multianatomica</h2>
+
+<canvas id="output"
+width="256" height="256"></canvas>
+
+<p>
+Imagem da ROI disponivel mesmo sem reconhecimento.
+Mascaras exibidas somente com reconhecimento ativo.
+Estabilizacao temporal desativada.
+</p>
+
+<label>
+Opacidade:
+<span id="opacityValue">45%</span>
+</label>
+
+<input id="opacity" type="range"
+min="0" max="100" value="45">
+
+<label>
+<input id="showMasks"
+type="checkbox" checked>
+Mostrar segmentacao
+</label>
+
+<div id="classes"></div>
+
+</section>
+
+<section class="panel">
+
+<h2>Desempenho em tempo real</h2>
+
+<div class="metrics">
+
+<div class="metric">
+<span>FPS processado</span>
+<strong id="fps">0.00</strong>
+</div>
+
+<div class="metric">
+<span>Motor (ms)</span>
+<strong id="engineMs">—</strong>
+</div>
+
+<div class="metric">
+<span>Quadros</span>
+<strong id="frames">0</strong>
+</div>
+
+<div class="metric">
+<span>Inferencia (ms)</span>
+<strong id="inferenceMs">—</strong>
+</div>
+
+<div class="metric">
+<span>Captura + motor + optico + observador (ms)</span>
+<strong id="totalMs">0</strong>
+</div>
+
+<div class="metric">
+<span>Latencia P95 (ms)</span>
+<strong id="p95">0</strong>
+</div>
+
+</div>
+
+<p>
+Estatisticas sobre ate 1200 quadros,
+na mesma revisao da ROI. FPS inclui capturas
+com e sem reconhecimento. Medias de inferencia
+consideram apenas inferencias realizadas e aceitas.
+</p>
+
+<div class="observer-grid">
+
+<div class="optical-item">
+<span>Quadros apresentados (FPS estimado)</span>
+<strong id="presentedFPS">—</strong>
+</div>
+
+<div class="optical-item">
+<span>Quadros distintos observados (FPS)</span>
+<strong id="uniqueFPS">—</strong>
+</div>
+
+<div class="optical-item">
+<span>Modo de captura</span>
+<strong id="captureMode">—</strong>
+</div>
+
+<div class="optical-item">
+<span>Registros removidos por capacidade</span>
+<strong id="droppedRows">0</strong>
+</div>
+
+</div>
+
+<p class="observer-note">
+As taxas possuem denominadores e janelas
+distintos. A frequencia fisica do sensor
+nao e conhecida.
+</p>
+
+<p id="windowInfo">
+Janela: 0 / 1200 quadros.
+</p>
+
+</section>
+
+
+<section class="panel">
+
+<details>
+
+<summary>Diagnostico optico</summary>
+
+<p>
+Indicadores experimentais da imagem capturada,
+com ou sem reconhecimento anatomico.
+Nao classificam automaticamente a validade da imagem.
+</p>
+
+<div class="optical-grid">
+
+<div class="optical-item">
+<span>Intensidade media</span>
+<strong id="optMean">—</strong>
+</div>
+
+
+<div class="optical-item">
+<span>Contraste</span>
+<strong id="optStd">—</strong>
+</div>
+
+
+<div class="optical-item">
+<span>Percentil 5</span>
+<strong id="optP05">—</strong>
+</div>
+
+
+<div class="optical-item">
+<span>Percentil 50</span>
+<strong id="optP50">—</strong>
+</div>
+
+
+<div class="optical-item">
+<span>Percentil 95</span>
+<strong id="optP95">—</strong>
+</div>
+
+
+<div class="optical-item">
+<span>Pixels escuros (%)</span>
+<strong id="optDark">—</strong>
+</div>
+
+
+<div class="optical-item">
+<span>Pixels claros (%)</span>
+<strong id="optBright">—</strong>
+</div>
+
+
+<div class="optical-item">
+<span>Variancia do Laplaciano</span>
+<strong id="optLap">—</strong>
+</div>
+
+
+<div class="optical-item">
+<span>Diferenca entre quadros</span>
+<strong id="optDiff">—</strong>
+</div>
+
+
+<div class="optical-item">
+<span>Processamento optico (ms)</span>
+<strong id="optTime">—</strong>
+</div>
+
+
+<div class="optical-item">
+<span>Intervalo entre quadros (ms)</span>
+<strong id="optInterval">—</strong>
+</div>
+
+</div>
+
+</details>
+
+</section>
+
+<section class="panel">
+
+<details>
+
+<summary>Marcadores experimentais</summary>
+
+<p>
+Registre manualmente as condicoes observadas
+durante a sessao. Mantenha a ROI fixa.
+</p>
+
+<div class="marker-grid">
+
+<button id="markOn" class="secondary" disabled>
+Tela ligada
+</button>
+
+<button id="markOff" class="secondary" disabled>
+Tela apagada
+</button>
+
+<button id="markReflection" class="secondary" disabled>
+Reflexo visivel
+</button>
+
+<button id="markRestore" class="secondary" disabled>
+Tela religada
+</button>
+
+<button id="markLight" class="secondary" disabled>
+Alteracao da luz
+</button>
+
+<button id="markNormal" class="secondary" disabled>
+Condicao normal
+</button>
+
+</div>
+
+<div id="markerStatus">
+Nenhum marcador registrado.
+</div>
+
+</details>
+
+</section>
+
+<section class="panel">
+
+<h2>Telemetria experimental</h2>
+
+<p>
+Exportacao numerica, sem imagens ou mascaras.
+As areas sao expressas em pixels e nao
+representam medidas clinicas.
+</p>
+
+<div class="buttons">
+
+<button id="reportButton" class="secondary">
+Gerar relatorio
+</button>
+
+<button id="copyButton" class="secondary">
+Copiar resultado
+</button>
+
+<button id="exportButton" class="secondary">
+Exportar JSON
+</button>
+
+</div>
+
+
+<button id="compactExportButton"
+        class="secondary" disabled>
+Exportar JSON compacto
+</button>
+
+<p id="exportInfo" class="observer-note">
+Pare a camera antes de exportar.
+</p>
+
+<textarea id="report"
+
+readonly
+placeholder="Relatorio da sessao Live">
+</textarea>
+
+</section>
+
+<p>
+<a href="./v027-fixed.html">
+Voltar para Reference40 — v0.21
+</a>
+</p>
+
+<p>
+<a href="./index.html">
+Voltar para o aplicativo original
+</a>
+</p>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+
+
+
+
+
+
+
+<script src="./sonoblock-v027-optimized.js"></script>
+<script src="./sonoblock-optical-v023.js"></script>
+<script src="./sonoblock-observer-v024.js"></script>
+<script src="./sonoblock-frame-v025-r02.js"></script>
+<script src="./sonoblock-scheduler-v025.js"></script>
+<script src="./sonoblock-regional-v025.js"></script>
+<script src="./sonoblock-regional-classifier-v025.js"></script>
+<script src="./sonoblock-metrics-v025.js"></script>
+<script src="./sonoblock-stability-v025.js"></script>
+<script src="./sonoblock-live-v025-metrics.js"></script>
+<script src="./sonoblock-telemetry-v025.js"></script>
+<script src="./sonoblock-export-v025.js"></script>
+
+<script>
+
+'use strict';
+
+const $=id=>document.getElementById(id);
+
+const W=256;
+const N=W*W;
+
+let engine=null;
+let live=null;
+let config=null;
+let latest=null;
+let loading=false;
+let starting=false;
+let cameraSettings=null;
+
+let experimentMarkers=[];
+let sessionStartTimestamp=null;
+
+const markerDefinitions={
+    markOn:'screen_on',
+    markOff:'screen_off',
+    markReflection:'visible_reflection',
+    markRestore:'screen_restored',
+    markLight:'lighting_change',
+    markNormal:'normal_condition'
+};
+
+const video=$('video');
+
+const output=$('output');
+
+const outCtx=output.getContext('2d');
+
+const roiCanvas=$('roiOverlay');
+
+const roiCtx=roiCanvas.getContext('2d');
+
+const names=[
+    'Plexo braquial',
+    'Escaleno anterior',
+    'Escaleno médio',
+    'Esternocleidomastoideo',
+    'Artéria'
+];
+
+const colors=[
+    '#FFFF00',
+    '#00FF00',
+    '#00FFFF',
+    '#66AAFF',
+    '#FF0000'
+];
+
+function status(text){
+
+    $('status').textContent=text;
+}
+
+
+function formatOptical(value,decimals=2){
+
+    return typeof value==='number' &&
+        Number.isFinite(value)
+        ? value.toFixed(decimals)
+        : '—';
+}
+
+
+const observerStateLabels=Object.freeze({
+    unavailable:'INDISPONIVEL',
+    no_alert:'SEM ALERTAS',
+    attention:'ATENCAO',
+    multiple_alerts:'MULTIPLOS ALERTAS'
+});
+
+const observerReasonLabels=Object.freeze({
+    darkening:'Escurecimento',
+    brightness:'Luminosidade elevada',
+    low_texture:'Baixa textura'
+});
+
+function observerLabel(state){
+
+    return observerStateLabels[state]
+        || observerStateLabels.unavailable;
+}
+
+function observerReasonText(observation,error){
+
+    if(error==='module_unavailable'){
+        return 'Modulo observador indisponivel.';
+    }
+
+    if(error==='evaluation_failed'){
+        return 'Falha na avaliacao optica.';
+    }
+
+    if(!observation || !observation.available){
+        return 'Avaliacao optica indisponivel.';
+    }
+
+    if(!observation.anyAlert){
+        return 'Nenhuma regra experimental acionada.';
+    }
+
+    const reasons=Array.isArray(observation.reasons)
+        ? observation.reasons
+        : [];
+
+    return reasons.length
+        ? reasons.map(
+            reason=>observerReasonLabels[reason]
+                || reason
+        ).join(' | ')
+        : 'Alerta optico experimental.';
+}
+
+function clearObserver(){
+
+    const label=$('observerStatus');
+
+    label.textContent='INDISPONIVEL';
+
+    label.setAttribute(
+        'data-state',
+        'unavailable'
+    );
+
+    $('observerReasons').textContent=
+        'Aguardando avaliacao optica.';
+
+    $('observerTime').textContent='—';
+}
+
+function updateObserver(frame){
+
+    if(!frame || !frame.observer){
+
+        clearObserver();
+
+        return;
+    }
+
+    const o=frame.observer;
+
+    const state=Object.prototype.hasOwnProperty.call(
+        observerStateLabels,
+        o.state
+    )
+        ? o.state
+        : 'unavailable';
+
+    const label=$('observerStatus');
+
+    label.textContent=observerLabel(state);
+
+    label.setAttribute(
+        'data-state',
+        state
+    );
+
+    $('observerReasons').textContent=
+        observerReasonText(
+            o,
+            frame.observerError
+        );
+
+    $('observerTime').textContent=
+        formatOptical(frame.observerMs,3);
+}
+
+function updateObserverMetrics(m){
+
+    const s=m && m.opticalObserver
+        ? m.opticalObserver
+        : null;
+
+    $('observerFrames').textContent=
+        s?.frames ?? 0;
+
+    $('observerAvailable').textContent=
+        s?.availableFrames ?? 0;
+
+    $('observerUnavailable').textContent=
+        s?.unavailableFrames ?? 0;
+
+    $('observerAlerts').textContent=
+        s?.alertFrames ?? 0;
+
+    $('observerMultiple').textContent=
+        s?.states?.multiple_alerts ?? 0;
+
+    $('observerErrors').textContent=
+        s?.errors ?? 0;
+
+    const available=s?.availableFrames ?? 0;
+
+    const alerts=s?.alertFrames ?? 0;
+
+    const rate=available>0
+        ? 100*alerts/available
+        : null;
+
+    $('observerRate').textContent=
+        formatOptical(rate,1);
+}
+
+function clearOptical(){
+
+    [
+        'optMean','optStd','optP05',
+        'optP50','optP95','optDark',
+        'optBright','optLap','optDiff',
+        'optTime','optInterval'
+    ].forEach(id=>{
+
+        $(id).textContent='—';
+    });
+}
+
+function updateOptical(frame){
+
+    if(!frame || !frame.optical){
+
+        clearOptical();
+        return;
+    }
+
+    const o=frame.optical;
+
+    $('optMean').textContent=
+        formatOptical(o.mean_intensity);
+
+    $('optStd').textContent=
+        formatOptical(o.std_intensity);
+
+    $('optP05').textContent=
+        formatOptical(o.intensity_p05,0);
+
+    $('optP50').textContent=
+        formatOptical(o.intensity_p50,0);
+
+    $('optP95').textContent=
+        formatOptical(o.intensity_p95,0);
+
+    $('optDark').textContent=
+        formatOptical(
+            o.dark_pixel_fraction*100
+        );
+
+    $('optBright').textContent=
+        formatOptical(
+            o.bright_pixel_fraction*100
+        );
+
+    $('optLap').textContent=
+        formatOptical(o.laplacian_variance);
+
+    $('optDiff').textContent=
+        formatOptical(
+            o.frame_mean_absolute_difference
+        );
+
+    $('optTime').textContent=
+        formatOptical(frame.opticalMs,3);
+
+    $('optInterval').textContent=
+        formatOptical(frame.frameIntervalMs);
+}
+
+function updateWindow(){
+
+    const count=live ? live.rows.length : 0;
+
+    const discarded=
+        live ? live.roiDiscardedRows : 0;
+
+    $('windowInfo').textContent=
+        'Janela: '+count+' / 1200 quadros. '+
+        'Registros removidos por ROI: '+
+        discarded+'.';
+}
+
+function updateMarkerControls(){
+
+    Object.keys(markerDefinitions)
+        .forEach(id=>{
+
+            $(id).disabled=
+                !live || !live.running;
+        });
+}
+
+function markCondition(condition){
+
+    if(!live || !live.running)return;
+
+    const timestamp=performance.now();
+
+    const marker={
+
+        condition,
+
+        timestamp,
+
+        elapsedMs:
+            sessionStartTimestamp===null
+            ? null
+            : timestamp-sessionStartTimestamp,
+
+        lastCompletedFrame:live.frameCount,
+
+        roiRevision:live.roiRevision,
+
+        manualObservation:true
+    };
+
+    experimentMarkers.push(marker);
+
+    $('markerStatus').textContent=
+        'Marcadores: '+experimentMarkers.length+
+        '\nUltimo: '+condition+
+        ' | quadro concluido: '+
+        marker.lastCompletedFrame+
+        ' | '+formatOptical(
+            marker.elapsedMs===null
+                ? null
+                : marker.elapsedMs/1000,
+            2
+        )+' s';
+}
+
+function updateRecognitionControls(){
+
+    const active=!!(
+        live && live.running &&
+        live.recognitionEnabled
+    );
+
+    const available=!!(
+        live && live.running &&
+        !loading && !starting
+    );
+
+    const button=$('recognitionButton');
+    const label=$('recognitionStatus');
+
+    button.disabled=!available;
+
+    button.textContent=active
+        ? 'Desativar reconhecimento'
+        : 'Ativar reconhecimento';
+
+    button.classList.toggle('active',active);
+
+    button.setAttribute(
+        'aria-pressed',String(active)
+    );
+
+    label.textContent=active
+        ? 'ATIVADO'
+        : 'DESATIVADO';
+
+    label.classList.toggle('active',active);
+
+    $('recognitionHint').textContent=
+        !live || !live.running
+        ? 'Inicie a camera primeiro.'
+        : active
+        ? 'Inferencia habilitada. Uso experimental.'
+        : 'Enquadre a imagem sintetica e ative manualmente.';
+
+    $('showMasks').disabled=!active;
+}
+
+function toggleRecognition(){
+
+    if(!live || !live.running ||
+       loading || starting)return;
+
+    try{
+
+        live.setRecognition(
+            !live.recognitionEnabled,
+            'manual'
+        );
+
+        metrics(live.getMetrics());
+
+    }catch(e){
+
+        status('ERRO: '+e.message);
+
+    }finally{
+
+        controls();
+    }
+}
+
+function controls(){
+
+    $('load').disabled=
+        loading || starting || !!engine;
+
+    $('start').disabled=
+        !live ||
+        loading ||
+        starting ||
+        live.running ||
+        live.inFlight;
+
+    $('stop').disabled=
+        !live ||
+        (!live.running && !starting);
+
+
+    updateMarkerControls();
+    updateRecognitionControls();
+
+    const canExport=exportAvailable();
+
+    $('exportButton').disabled=!canExport;
+
+    $('compactExportButton').disabled=!canExport;
+
+    $('reportButton').disabled=!canExport;
+
+    $('copyButton').disabled=!canExport;
+
+    $('exportInfo').textContent=canExport
+        ? 'Exportacao numerica disponivel.'
+        : 'Pare a camera e aguarde o processamento.';
+
+}
+
+function buildClasses(){
+
+    $('classes').replaceChildren();
+
+    names.forEach((name,i)=>{
+
+        const row=document.createElement('label');
+
+        row.className='classrow';
+
+        const check=document.createElement('input');
+
+        check.type='checkbox';
+        check.id='class'+i;
+        check.checked=true;
+
+        check.addEventListener('change',render);
+
+        const dot=document.createElement('span');
+
+        dot.className='dot';
+        dot.style.background=colors[i];
+
+        const title=document.createElement('span');
+
+        title.textContent=name;
+
+        const area=document.createElement('span');
+
+        area.className='area';
+        area.id='area'+i;
+        area.textContent='—';
+
+        row.append(check,dot,title,area);
+
+        $('classes').append(row);
+    });
+}
+
+function currentROI(){
+
+    return {
+        x:Number($('roiX').value)/100,
+        y:Number($('roiY').value)/100,
+        size:Number($('roiSize').value)/100
+    };
+}
+
+function drawROI(){
+
+    const width=video.clientWidth;
+    const height=video.clientHeight;
+
+    if(!width || !height)return;
+
+    const dpr=window.devicePixelRatio || 1;
+
+    roiCanvas.width=Math.round(width*dpr);
+    roiCanvas.height=Math.round(height*dpr);
+
+    roiCtx.setTransform(
+        dpr,0,0,dpr,0,0
+    );
+
+    roiCtx.clearRect(0,0,width,height);
+
+    if(
+        !video.videoWidth ||
+        !video.videoHeight ||
+        !live ||
+        !live.running
+    )return;
+
+    const vw=video.videoWidth;
+    const vh=video.videoHeight;
+
+    const scale=Math.min(
+        width/vw,height/vh
+    );
+
+    const offsetX=(width-vw*scale)/2;
+    const offsetY=(height-vh*scale)/2;
+
+    const rect=SonoBlockLiveV025Metrics.roiRect(
+        vw,vh,currentROI()
+    );
+
+    roiCtx.strokeStyle='#38bdf8';
+    roiCtx.lineWidth=2;
+    roiCtx.setLineDash([6,4]);
+
+    roiCtx.strokeRect(
+        offsetX+rect.x*scale,
+        offsetY+rect.y*scale,
+        rect.width*scale,
+        rect.height*scale
+    );
+}
+
+function updateROI(){
+
+    $('xValue').textContent=
+        $('roiX').value+'%';
+
+    $('yValue').textContent=
+        $('roiY').value+'%';
+
+    $('sizeValue').textContent=
+        $('roiSize').value+'%';
+
+    if(live){
+
+        live.setROI(currentROI());
+    }
+
+    drawROI();
+}
+
+
+function buildRegionalMap(){
+
+    const map=$('regionalMap');
+
+    map.replaceChildren();
+
+    for(let i=0;i<16;i++){
+
+        const cell=document.createElement('div');
+
+        cell.id='regionalCell'+i;
+
+        cell.className='regional-cell unavailable';
+
+        cell.textContent=
+            'R'+String(i+1).padStart(2,'0');
+
+        map.append(cell);
+    }
+}
+
+function clearRegional(){
+
+    $('regionalStatus').textContent='INDISPONIVEL';
+
+    $('regionalStatus').dataset.state='unavailable';
+
+    $('regionalGuidance').textContent=
+        'Aguardando avaliacao regional.';
+
+    $('regionalCount').textContent='—';
+
+    $('regionalTime').textContent='—';
+
+    for(let i=0;i<16;i++){
+
+        const cell=$('regionalCell'+i);
+
+        cell.className='regional-cell unavailable';
+
+        cell.title='Avaliacao indisponivel';
+    }
+}
+
+function updateRegional(frame){
+
+    const r=frame?.regional;
+
+    const o=r?.observation;
+
+    if(!o?.available ||
+       !Array.isArray(o.regions) ||
+       o.regions.length!==16){
+
+        clearRegional();
+
+        return;
+    }
+
+    $('regionalStatus').dataset.state=o.state;
+
+    $('regionalStatus').textContent=o.any_alert
+        ? 'POSSIVEL INTERFERENCIA OPTICA'
+        : 'SEM ALERTAS REGIONAIS';
+
+    $('regionalGuidance').textContent=o.any_alert
+        ? 'Experimente reduzir reflexos e ajustar o angulo da camera.'
+        : 'Nenhuma regiao sinalizada. Isso nao confirma ultrassom valido.';
+
+    $('regionalCount').textContent=
+        o.alert_count+' / 16';
+
+    $('regionalTime').textContent=
+        formatOptical(r.totalMs,3);
+
+    for(const region of o.regions){
+
+        const cell=$('regionalCell'+region.index);
+
+        if(!cell)continue;
+
+        cell.className='regional-cell'+
+            (region.alert?' alert':'');
+
+        cell.title='Escore experimental: '+
+            formatOptical(region.score,3);
+    }
+}
+
+function updateRegionalMetrics(m){
+
+    const s=m?.regionalObserver;
+
+    const available=s?.availableFrames ?? 0;
+
+    const alerts=s?.alertFrames ?? 0;
+
+    $('regionalRate').textContent=
+        formatOptical(
+            available>0
+            ? 100*alerts/available
+            : null,
+            1
+        );
+
+    $('regionalErrors').textContent=
+        s?.errors ?? 0;
+
+    $('presentedFPS').textContent=
+        formatOptical(
+            m?.estimatedPresentedFrameRate,2
+        );
+
+    $('uniqueFPS').textContent=
+        formatOptical(
+            m?.observedUniqueFrameRate,2
+        );
+
+    $('captureMode').textContent=
+        m?.captureMode ?? '—';
+
+    $('droppedRows').textContent=
+        m?.telemetryDroppedRows ?? 0;
+}
+
+function drawRegionalOverlay(){
+
+    if(!$('showRegional').checked)return;
+
+    const o=latest?.regional?.observation;
+
+    if(!live?.running ||
+       !o?.available ||
+       !Array.isArray(o.regions) ||
+       o.regions.length!==16)return;
+
+    outCtx.save();
+
+    outCtx.lineWidth=0.7;
+
+    for(const region of o.regions){
+
+        const x=(region.index%4)*64;
+
+        const y=Math.floor(region.index/4)*64;
+
+        if(region.alert){
+
+            outCtx.fillStyle='rgba(251,191,36,0.16)';
+
+            outCtx.fillRect(x,y,64,64);
+        }
+
+        outCtx.strokeStyle=region.alert
+            ? '#fbbf24'
+            : 'rgba(255,255,255,0.35)';
+
+        outCtx.strokeRect(x,y,64,64);
+    }
+
+    outCtx.restore();
+}
+
+function exportAvailable(){
+
+    return Boolean(
+        live &&
+        live.running===false &&
+        live.inFlight===false &&
+        !loading &&
+        !starting
+    );
+}
+
+
+let stabilityIndicatorV025 = null;
+let stabilitySessionV025 = 0;
+let stabilityLastPaintV025 = null;
+
+function stabilityInstanceV025(){
+
+    if(!stabilityIndicatorV025){
+
+        const api=globalThis.SonoBlockStabilityV025;
+
+        if(typeof api?.OpticalStability!=='function'){
+            return null;
+        }
+
+        stabilityIndicatorV025=
+            new api.OpticalStability();
+    }
+
+    return stabilityIndicatorV025;
+}
+
+function stabilityTextV025(id,value){
+
+    const element=document.getElementById(id);
+
+    if(element){
+        element.textContent=value;
+    }
+}
+
+function stabilityFormatV025(value,digits=2){
+
+    return typeof value==='number' &&
+        Number.isFinite(value)
+        ? value.toFixed(digits)
+        : '—';
+}
+
+function paintStabilityV025(snapshot,timestamp){
+
+    stabilityTextV025(
+        'stabilityCurrent',
+        stabilityFormatV025(snapshot?.globalMAD)
+    );
+
+    stabilityTextV025(
+        'stabilityMean',
+        stabilityFormatV025(snapshot?.recentMeanMAD)
+    );
+
+    stabilityTextV025(
+        'stabilityRegion',
+        snapshot?.mostVariableRegion?.id ?? '—'
+    );
+
+    stabilityTextV025(
+        'stabilityInterval',
+        Number.isFinite(snapshot?.intervalMs)
+            ? snapshot.intervalMs.toFixed(1)+' ms'
+            : '—'
+    );
+
+    stabilityTextV025(
+        'stabilityStatus',
+        snapshot?.available
+            ? 'Observacao numerica — sem classificacao de qualidade.'
+            : 'Aguardando comparacao valida entre quadros.'
+    );
+
+    const trace=document.getElementById(
+        'stabilityTrace'
+    );
+
+    const history=snapshot?.history ?? [];
+
+    if(!trace)return;
+
+    if(!history.length || !Number.isFinite(timestamp)){
+
+        trace.setAttribute('d','');
+
+        stabilityTextV025(
+            'stabilityScale','—'
+        );
+
+        return;
+    }
+
+    const scale=Math.max(
+        1,
+        ...history.map(row=>row.mad)
+    );
+
+    stabilityTextV025(
+        'stabilityScale',
+        'MAD '+scale.toFixed(2)
+    );
+
+    const points=history.map((row,index)=>{
+
+        const fraction=Math.max(
+            0,
+            Math.min(
+                1,
+                (row.timestamp-(timestamp-5000))/5000
+            )
+        );
+
+        const x=8+304*fraction;
+
+        const y=92-80*row.mad/scale;
+
+        return (
+            (index===0?'M':'L')+
+            x.toFixed(2)+' '+y.toFixed(2)
+        );
+    });
+
+    trace.setAttribute('d',points.join(' '));
+}
+
+function clearStabilityV025(){
+
+    stabilityIndicatorV025?.reset();
+
+    stabilityLastPaintV025=null;
+
+    paintStabilityV025(null,null);
+}
+
+function updateStabilityV025(frame){
+
+    try{
+
+        if(!live?.running || !frame){
+
+            clearStabilityV025();
+
+            return;
+        }
+
+        const indicator=stabilityInstanceV025();
+
+        if(!indicator){
+
+            clearStabilityV025();
+
+            stabilityTextV025(
+                'stabilityStatus',
+                'Modulo de estabilidade indisponivel.'
+            );
+
+            return;
+        }
+
+        const snapshot=indicator.update(
+            frame,
+            {
+                sessionRevision:stabilitySessionV025,
+                roiRevision:frame.roiRevision,
+                recognitionRevision:
+                    frame.recognitionRevision
+            }
+        );
+
+        const now=performance.now();
+
+        if(
+            stabilityLastPaintV025===null ||
+            now-stabilityLastPaintV025>=200
+        ){
+
+            paintStabilityV025(
+                snapshot,
+                frame.captureTimestamp
+            );
+
+            stabilityLastPaintV025=now;
+        }
+
+    }catch(error){
+
+        // Falha isolada: nao interrompe a camera
+        // nem interfere no reconhecimento anatomico.
+
+        clearStabilityV025();
+
+        stabilityTextV025(
+            'stabilityStatus',
+            'Indicador temporariamente indisponivel.'
+        );
+    }
+}
+
+
+function clearOutput(){
+    clearStabilityV025();
+
+    latest=null;
+
+    clearRegional();
+
+    clearOptical();
+
+    clearObserver();
+
+    const currentMetrics=
+        live ? live.getMetrics() : null;
+
+    updateObserverMetrics(currentMetrics);
+
+    updateRegionalMetrics(currentMetrics);
+
+    updateWindow();
+
+    outCtx.clearRect(0,0,W,W);
+
+    for(let c=0;c<5;c++){
+
+        $('area'+c).textContent='—';
+    }
+}
+
+function render(){
+
+    if(!latest)return;
+
+    const rgba=outCtx.createImageData(W,W);
+
+    const opacity=
+        Number($('opacity').value)/100;
+
+    const enabled=names.map(
+        (_,i)=>$('class'+i).checked
+    );
+
+    const show=
+        !!live &&
+        live.running &&
+        live.recognitionEnabled &&
+        latest.recognitionEnabled===true &&
+        latest.recognitionRevision===
+            live.recognitionRevision &&
+        Array.isArray(latest.masks) &&
+        latest.masks.length===5 &&
+        $('showMasks').checked;
+
+    const rgb=colors.map(hex=>[
+
+        parseInt(hex.slice(1,3),16),
+
+        parseInt(hex.slice(3,5),16),
+
+        parseInt(hex.slice(5,7),16)
+    ]);
+
+    for(let i=0;i<N;i++){
+
+        const g=latest.image[i];
+
+        let r=g,b=g,v=g;
+
+        if(show){
+
+            for(let c=0;c<5;c++){
+
+                if(
+                    enabled[c] &&
+                    latest.masks[c][i]
+                ){
+
+                    r=g*(1-opacity)+
+                        rgb[c][0]*opacity;
+
+                    v=g*(1-opacity)+
+                        rgb[c][1]*opacity;
+
+                    b=g*(1-opacity)+
+                        rgb[c][2]*opacity;
+
+                    break;
+                }
+            }
+        }
+
+        const k=i*4;
+
+        rgba.data[k]=r;
+        rgba.data[k+1]=v;
+        rgba.data[k+2]=b;
+        rgba.data[k+3]=255;
+    }
+
+    outCtx.putImageData(rgba,0,0);
+
+    drawRegionalOverlay();
+
+    for(let c=0;c<5;c++){
+
+        $('area'+c).textContent=
+            show || (
+                live &&
+                live.recognitionEnabled &&
+                latest.recognitionRevision===
+                    live.recognitionRevision
+            )
+            ? (
+                latest.areas
+                ? latest.areas[c]+' px'
+                : '—'
+            )
+            : '—';
+    }
+}
+
+function metrics(m){
+
+    updateObserverMetrics(m);
+    updateRegionalMetrics(m);
+
+    $('fps').textContent=
+        formatOptical(m.processedFrameRate,2);
+
+    $('engineMs').textContent=
+        m.recognitionEnabled
+        ? formatOptical(m.engineMeanMs,1)
+        : '—';
+
+    $('frames').textContent=
+        m.totalFrames;
+
+    $('inferenceMs').textContent=
+        m.recognitionEnabled
+        ? formatOptical(m.inferenceMeanMs,1)
+        : '—';
+
+    $('totalMs').textContent=
+        m.endToEndMeanMs.toFixed(1);
+
+    $('p95').textContent=
+        m.endToEndP95Ms.toFixed(1);
+
+    updateWindow();
+}
+
+async function load(){
+
+    if(loading || engine)return;
+
+    loading=true;
+
+    controls();
+
+    let candidate=null;
+
+    try{
+
+        status('Carregando motor V027...');
+
+        if(!window.ort){
+
+            throw Error(
+                'ONNX Runtime indisponivel'
+            );
+        }
+
+        ort.env.wasm.numThreads=1;
+
+        ort.env.wasm.wasmPaths=
+            'https://cdn.jsdelivr.net/npm/'+
+            'onnxruntime-web@1.20.1/dist/';
+
+        candidate=new SonoBlockV027.Engine();
+
+        config=await candidate.load('./');
+
+        const newLive=
+            new SonoBlockLiveV025Metrics.LiveEngine(
+
+                candidate,
+                video,
+
+                {
+                    onFrame(frame,m){
+
+                        latest=frame;
+
+                        render();
+
+                        metrics(m);
+
+                        updateOptical(frame);
+
+                        updateObserver(frame);
+                        updateRegional(frame);
+                        updateStabilityV025(frame);
+                    },
+
+                    onClear(){
+
+                        clearOutput();
+                    },
+
+                    onRecognition(event){
+
+                        updateRecognitionControls();
+
+                        if(live){
+                            metrics(live.getMetrics());
+                        }
+                    },
+
+                    onStatus(s){
+
+                        if(s.state==='running'){
+                            stabilitySessionV025++;
+                            clearStabilityV025();
+
+                            experimentMarkers=[];
+
+                            sessionStartTimestamp=
+                                performance.now();
+
+                            $('markerStatus').textContent=
+                                'Nenhum marcador registrado.';
+
+                            clearOptical();
+
+                            clearObserver();
+
+                            updateObserverMetrics(
+                                live ? live.getMetrics() : null
+                            );
+
+                            updateWindow();
+
+                            cameraSettings={
+                                width:s.width,
+                                height:s.height,
+                                frameRate:
+                                    s.cameraSettings
+                                    ?.frameRate || null
+                            };
+
+                            status(
+                                'Camera ativa: '+
+                                s.width+' x '+s.height+
+                                '\nProcessamento local.'
+                            );
+
+                        }else{
+
+                            status(
+                                'Camera interrompida.'
+                            );
+
+                            function refreshWhenIdle(){
+
+                                controls();
+
+                                if(live && live.inFlight){
+
+                                    setTimeout(
+                                        refreshWhenIdle,
+                                        100
+                                    );
+                                }
+                            }
+
+                            refreshWhenIdle();
+                        }
+
+                        drawROI();
+
+                        controls();
+                    },
+
+                    onError(error){
+
+                        status('ERRO: '+error);
+
+                        controls();
+                    }
+                }
+            );
+
+        newLive.setROI(currentROI());
+
+        engine=candidate;
+        live=newLive;
+        candidate=null;
+
+        status(
+            'Motor V027 carregado.\n'+
+            'Modelo e configuracao verificados.\n'+
+            'Pronto para iniciar a camera.'
+        );
+
+    }catch(e){
+
+        if(candidate){
+
+            try{
+                await candidate.release();
+            }catch(_){}
+        }
+
+        engine=null;
+        live=null;
+
+        status('ERRO: '+e.message);
+
+    }finally{
+
+        loading=false;
+
+        controls();
+    }
+}
+
+async function start(){
+
+    if(
+        !live ||
+        starting ||
+        live.running ||
+        live.inFlight
+    )return;
+
+    starting=true;
+
+    cameraSettings=null;
+
+    $('report').value='';
+
+    controls();
+
+    try{
+
+        status(
+            'Solicitando permissao da camera...'
+        );
+
+        await live.start();
+
+    }catch(e){
+
+        status('ERRO: '+e.message);
+
+    }finally{
+
+        starting=false;
+
+        controls();
+
+        drawROI();
+    }
+}
+
+function stop(){
+
+    if(!live)return;
+
+    const m=live.stop();
+
+    metrics(m);
+
+    drawROI();
+
+    controls();
+
+    // A inferencia em andamento pode precisar
+    // terminar antes de uma nova inicializacao.
+
+    function waitIdle(){
+
+        controls();
+
+        if(live && live.inFlight){
+
+            setTimeout(waitIdle,100);
+        }
+    }
+
+    waitIdle();
+}
+
+function getReport(){
+
+    if(!live){
+
+        throw Error(
+            'Carregue o motor primeiro'
+        );
+    }
+
+    const r=live.exportTelemetry();
+
+    return {
+        ...r,
+
+        observerInterface:true,
+
+        observerInterfaceVersion:'0.25-experimental',
+
+        observerInterfaceObservationOnly:true,
+
+        sessionStartTimestamp,
+
+        experimentalMarkers:
+            experimentMarkers.map(m=>({...m})),
+
+        markerTiming:
+            'manual_monotonic_clock',
+
+        screenStateAutomaticallyVerified:false,
+
+        camera:cameraSettings,
+        runtime:'onnxruntime-web@1.20.1',
+        provider:'wasm',
+        threads:1,
+        userAgent:navigator.userAgent
+    };
+}
+
+function generateReport(){
+
+    try{
+
+        const r=getReport();
+
+        const m=r.metrics;
+
+        const lines=[
+
+            'SONOBLOCK V025 - OPTICAL CAPTURE ASSISTANT',
+
+            'Modelo: V027',
+
+            'Reconhecimento atual: '+(
+                r.recognitionEnabled
+                ? 'ATIVADO' : 'DESATIVADO'
+            ),
+
+            'Inferencias iniciadas: '+
+                r.inferenceCount,
+
+            'Capturas sem inferencia: '+
+                r.skippedInferenceCount,
+
+            'Inferencias descartadas: '+
+                r.discardedInferenceCount,
+
+            'Eventos de reconhecimento: '+
+                r.recognitionEvents.length,
+
+            'Quadros totais: '+r.totalFrames,
+
+            'Janela: '+m.frames+' / 1200',
+
+            'Registros removidos por ROI: '+
+                r.roiDiscardedRows,
+
+            'Marcadores experimentais: '+
+                r.experimentalMarkers.length,
+
+            'Tempo optico medio: '+(
+                r.rows.length
+                ? (
+                    r.rows.reduce(
+                        (sum,row)=>sum+row.opticalMs,
+                        0
+                    )/r.rows.length
+                ).toFixed(3)+' ms'
+                : 'Nao registrado'
+            ),
+
+            
+    'FPS processado: '+
+        formatOptical(m.processedFrameRate,2),
+
+    'FPS apresentados (estimado): '+
+        formatOptical(m.estimatedPresentedFrameRate,2),
+
+    'FPS distintos observados: '+
+        formatOptical(m.observedUniqueFrameRate,2),
+
+    'Modo de captura: '+m.captureMode,
+
+    'Estatisticas regionais: '+
+        JSON.stringify(m.regionalObserver),
+
+
+            'Inferencia media: '+
+                (
+                    r.rows.some(
+                        row=>row.inferencePerformed
+                    )
+                    ? formatOptical(
+                        m.inferenceMeanMs,2
+                    )+' ms'
+                    : 'Nao realizada'
+                ),
+
+            'Motor completo: '+
+                (
+                    r.rows.some(
+                        row=>row.inferencePerformed
+                    )
+                    ? formatOptical(
+                        m.engineMeanMs,2
+                    )+' ms'
+                    : 'Nao realizado'
+                ),
+
+            'Captura + motor + optico + observador: '+
+                m.endToEndMeanMs.toFixed(2)+' ms',
+
+            'Latencia P95: '+
+                m.endToEndP95Ms.toFixed(2)+' ms',
+
+            'Camera: '+(
+                r.camera
+                ? r.camera.width+' x '+r.camera.height
+                : 'Nao registrada'
+            ),
+
+            'Estabilizacao temporal: OFF',
+
+            'Imagens exportadas: NAO',
+
+            'Uso clinico: NAO',
+
+            '',
+
+            'AREAS ANATOMICAS DO QUADRO ATUAL'
+        ];
+
+        names.forEach((name,i)=>{
+
+            lines.push(
+                name+': '+
+                (
+                    m.latestAreas
+                    ? m.latestAreas[i]+' px'
+                    : 'Nao calculada'
+                )
+            );
+        });
+
+        const lastRow=
+            r.rows[r.rows.length-1];
+
+        if(lastRow){
+
+            lines.push(
+                '',
+                'ULTIMOS INDICADORES OPTICOS'
+            );
+
+            for(const [key,value] of
+                Object.entries(lastRow.optical)){
+
+                lines.push(
+                    key+': '+formatOptical(value,4)
+                );
+            }
+        }
+
+        lines.push(
+            '',
+            'MARCADORES EXPERIMENTAIS'
+        );
+
+        for(const marker of r.experimentalMarkers){
+
+            lines.push(
+                marker.condition+
+                ' | '+formatOptical(
+                    marker.elapsedMs===null
+                        ? null
+                        : marker.elapsedMs/1000
+                )+' s'+
+                ' | quadro '+marker.lastCompletedFrame+
+                ' | ROI '+marker.roiRevision
+            );
+        }
+
+        lines.push(
+            '',
+            'EVENTOS DE RECONHECIMENTO'
+        );
+
+        for(const event of r.recognitionEvents){
+
+            lines.push(
+                (event.enabled?'ON':'OFF')+
+                ' | '+event.reason+
+                ' | quadro '+event.frame+
+                ' | ROI '+event.roiRevision+
+                ' | revisao '+event.recognitionRevision+
+                ' | timestamp '+event.timestamp
+            );
+        }
+
+
+        const obs=m.opticalObserver || {};
+
+        const current=m.latestObservation || null;
+
+        const available=obs.availableFrames || 0;
+
+        const alerts=obs.alertFrames || 0;
+
+        const alertRate=available>0
+            ? 100*alerts/available
+            : null;
+
+        const observerTimes=r.rows
+            .map(row=>row.observerMs)
+            .filter(Number.isFinite);
+
+        const observerMean=observerTimes.length
+            ? observerTimes.reduce(
+                (sum,value)=>sum+value,0
+            )/observerTimes.length
+            : null;
+
+        lines.push(
+            '',
+            'OBSERVADOR OPTICO EXPERIMENTAL',
+            'Estado atual: '+observerLabel(
+                current?.state
+            ),
+            'Motivos atuais: '+observerReasonText(
+                current,null
+            ),
+            'Quadros registrados: '+(obs.frames || 0),
+            'Avaliacoes disponiveis: '+available,
+            'Avaliacoes indisponiveis: '+
+                (obs.unavailableFrames || 0),
+            'Quadros com alertas: '+alerts,
+            'Taxa de alertas entre avaliacoes validas: '+
+                (
+                    alertRate===null
+                    ? 'Nao calculada'
+                    : formatOptical(alertRate,2)+'%'
+                ),
+            'Sem alertas: '+(obs.states?.no_alert || 0),
+            'Atencao: '+(obs.states?.attention || 0),
+            'Multiplos alertas: '+
+                (obs.states?.multiple_alerts || 0),
+            'Falhas: '+(obs.errors || 0),
+            'Tempo medio do observador: '+
+                (
+                    observerMean===null
+                    ? 'Nao registrado'
+                    : formatOptical(observerMean,4)+' ms'
+                ),
+            'Controle automatico: NAO',
+            'Rejeicao automatica: NAO',
+            'Ausencia de alertas nao confirma ultrassom valido.'
+        );
+
+        if(lastRow && lastRow.observer){
+
+            lines.push(
+                '',
+                'ULTIMA OBSERVACAO REGISTRADA',
+                'Quadro: '+lastRow.frame,
+                'Estado: '+observerLabel(
+                    lastRow.observer.state
+                ),
+                'Motivos: '+observerReasonText(
+                    lastRow.observer,
+                    lastRow.observerError
+                ),
+                'Tempo: '+formatOptical(
+                    lastRow.observerMs,4
+                )+' ms'
+            );
+        }
+
+        $('report').value=lines.join('\n');
+
+    }catch(e){
+
+        status('ERRO: '+e.message);
+    }
+}
+
+async function copyReport(){
+
+    generateReport();
+
+    try{
+
+        await navigator.clipboard.writeText(
+            $('report').value
+        );
+
+        status('Relatorio copiado.');
+
+    }catch(e){
+
+        $('report').focus();
+
+        $('report').select();
+
+        status(
+            'Selecione e copie o texto manualmente.'
+        );
+    }
+}
+
+
+function exportReport(mode='standard'){
+
+    try{
+
+        if(!exportAvailable()){
+
+            throw Error(
+                'Pare a camera e aguarde o processamento.'
+            );
+        }
+
+        // Preservar os metadados da interface,
+        // inclusive os marcadores manuais.
+
+        const adapter={
+
+            running:live.running,
+
+            inFlight:live.inFlight,
+
+            exportTelemetry:()=>getReport()
+        };
+
+        const prepared=
+            SonoBlockExportV025.prepare(
+                adapter,
+                {mode}
+            );
+
+        const blob=new Blob(
+            [prepared.text],
+            {type:prepared.mimeType}
+        );
+
+        const url=URL.createObjectURL(blob);
+
+        const a=document.createElement('a');
+
+        a.href=url;
+
+        a.download=prepared.filename;
+
+        document.body.append(a);
+
+        a.click();
+
+        a.remove();
+
+        setTimeout(
+            ()=>URL.revokeObjectURL(url),
+            1000
+        );
+
+        $('exportInfo').textContent=
+            'Exportacao '+mode+
+            ' | '+prepared.frames+' quadros'+
+            ' | '+prepared.exportedBytes+' bytes'+
+            ' | reducao: '+
+            formatOptical(
+                prepared.reductionPercent,2
+            )+'%';
+
+    }catch(e){
+
+        status('ERRO: '+e.message);
+    }
+}
+
+$('load').onclick=load;
+$('start').onclick=start;
+$('stop').onclick=stop;
+
+$('recognitionButton').onclick=
+    toggleRecognition;
+
+$('reportButton').onclick=generateReport;
+
+$('copyButton').onclick=copyReport;
+
+
+$('exportButton').onclick=
+    ()=>exportReport('standard');
+
+$('compactExportButton').onclick=
+    ()=>exportReport('compact');
+
+$('showRegional').addEventListener(
+    'change',render
+);
+
+
+for(const [id,condition] of
+    Object.entries(markerDefinitions)){
+
+    $(id).onclick=()=>markCondition(condition);
+}
+
+['roiX','roiY','roiSize'].forEach(id=>{
+
+    $(id).addEventListener('input',updateROI);
+});
+
+$('resetROI').onclick=()=>{
+
+    $('roiX').value=50;
+
+    $('roiY').value=50;
+
+    $('roiSize').value=100;
+
+    updateROI();
+};
+
+$('opacity').addEventListener('input',()=>{
+
+    $('opacityValue').textContent=
+        $('opacity').value+'%';
+
+    render();
+});
+
+$('showMasks').addEventListener(
+    'change',render
+);
+
+video.addEventListener('resize',drawROI);
+
+window.addEventListener('resize',drawROI);
+
+document.addEventListener(
+    'visibilitychange',
+    ()=>{
+
+        if(
+            document.hidden &&
+            live &&
+            (live.running || starting)
+        ){
+
+            stop();
+        }
+    }
+);
+
+window.addEventListener('pagehide',()=>{
+
+    if(live){
+
+        live.stop();
+    }
+});
+
+buildClasses();
+
+buildRegionalMap();
+
+controls();
+
+</script>
+
+</body>
+</html>
