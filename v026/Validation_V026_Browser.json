@@ -1,0 +1,52 @@
+{
+  "project": "SonoBlock AI",
+  "version": "0.26-experimental",
+  "interfaceRevision": "R03",
+  "motorRevision": "R04",
+  "recognitionEngine": "V027",
+  "recordedAtUTC": "2026-12-14T16:30:07.479496+00:00",
+  "evidenceSource": "Reported execution logs D2-A and D2-B",
+  "automatedTests": {
+    "motorPassed": 74,
+    "motorTotal": 74,
+    "interfacePassed": 56,
+    "interfaceTotal": 56,
+    "totalPassed": 130,
+    "totalExecuted": 130
+  },
+  "browserValidation": {
+    "browser": "Chromium",
+    "camera": "virtual",
+    "initializationPassed": true,
+    "integratedChecksPassed": 27,
+    "integratedChecksExecuted": 27,
+    "reportedDenominatorCorrected": true,
+    "acceptedInferences": 3,
+    "failedInferences": 0,
+    "retainedRows": 64,
+    "capacityDroppedRows": 0,
+    "javascriptErrors": 0,
+    "networkErrors": 0,
+    "consoleErrors": 0,
+    "standardExportBytes": 564861,
+    "compactExportBytes": 195518,
+    "compactReductionPercent": 65.39,
+    "cameraMetadata": {
+      "width": 1280,
+      "height": 720,
+      "frameRate": 20
+    },
+    "cameraMetadataPreserved": true,
+    "sessionProtectionPassed": true,
+    "secondSessionPassed": true
+  },
+  "pendingValidation": [
+    "github_pages_deployment",
+    "mobile_safari",
+    "physical_ultrasound_acquisition",
+    "anatomical_accuracy",
+    "clinical_validation"
+  ],
+  "clinicalUse": false,
+  "githubPublished": false
+}

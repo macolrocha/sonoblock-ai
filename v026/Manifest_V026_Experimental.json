@@ -1,0 +1,126 @@
+{
+  "project": "SonoBlock AI",
+  "version": "0.26-experimental",
+  "packageRevision": "R01",
+  "interfaceRevision": "R03",
+  "motorRevision": "R04",
+  "recognitionEngine": "V027",
+  "createdAtUTC": "2026-12-14T16:18:58.138051+00:00",
+  "entrypoint": "live-v026.html",
+  "clinicalUse": false,
+  "clinicalValidationCompleted": false,
+  "physicalValidationV026Completed": false,
+  "browserValidationCompleted": false,
+  "githubPublished": false,
+  "telemetry": {
+    "capacity": 1200,
+    "retentionPolicy": "stop_at_capacity_no_rolling_discard",
+    "persistentStorage": false,
+    "explicitReleaseRequired": true,
+    "imagesIncluded": false,
+    "masksIncluded": false
+  },
+  "automatedTests": {
+    "environment": "simulated",
+    "motorPassed": 74,
+    "motorTotal": 74,
+    "interfacePassed": 56,
+    "interfaceTotal": 56,
+    "totalPassed": 130,
+    "totalExecuted": 130,
+    "failures": 0
+  },
+  "pendingValidation": [
+    "camera_session_metadata",
+    "real_browser_execution",
+    "onnx_runtime_model_loading",
+    "camera_permissions",
+    "mobile_browser_compatibility",
+    "physical_ultrasound_acquisition"
+  ],
+  "externalDependencies": [
+    "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"
+  ],
+  "files": [
+    {
+      "path": "SonoBlock_V027_Config_Final.json",
+      "bytes": 2994,
+      "sha256": "f1762688007d129d0b1fc52411a6e730601cf8c635eb271af6c72ddc4173cfa8"
+    },
+    {
+      "path": "SonoBlock_V027_MultiAnatomy.onnx",
+      "bytes": 1934740,
+      "sha256": "c1cd493da8b74d18405f6445a8685001c5132a7b1020207c043876234de4409e"
+    },
+    {
+      "path": "live-v026.html",
+      "bytes": 67305,
+      "sha256": "77b9fce01aabf0a59736256df96e49dbc21ecdd277a99d37fe7ade659fcff7c3"
+    },
+    {
+      "path": "sonoblock-acquisition-v026.js",
+      "bytes": 3738,
+      "sha256": "06728228ebd4d5e01e4d844164bafbb2568d7ada761d7ca85e1799a0f124d34e"
+    },
+    {
+      "path": "sonoblock-export-v025.js",
+      "bytes": 3745,
+      "sha256": "7b6557ebf3d2272116d43ec78edb880030c3a2783ee9e4db66ad1eef36927daa"
+    },
+    {
+      "path": "sonoblock-frame-v025-r02.js",
+      "bytes": 10457,
+      "sha256": "865cfa71a2b78ba0b9203900ab1828565a4d2e717f11c83a89932e9fdbf8608b"
+    },
+    {
+      "path": "sonoblock-live-v026-r04.js",
+      "bytes": 48856,
+      "sha256": "d5186bafae2f8601658fd3f85e7419e44c1bd74dac43fe878999753db8072eda"
+    },
+    {
+      "path": "sonoblock-metrics-v025.js",
+      "bytes": 6743,
+      "sha256": "20732a5baff336878cdfd7c98ca259cd0977191bb22fef729fd09da164472fa7"
+    },
+    {
+      "path": "sonoblock-observer-v024.js",
+      "bytes": 5041,
+      "sha256": "cf9d75ba71b35cebb0fe923ac9b808be20a0d82a207ce589022d80c9fe3ef043"
+    },
+    {
+      "path": "sonoblock-optical-v023.js",
+      "bytes": 3881,
+      "sha256": "5da4b56fa3e2949c6c93880d68bdc7541945b1f1ac34253eec75df074918d956"
+    },
+    {
+      "path": "sonoblock-regional-classifier-v025.js",
+      "bytes": 12518,
+      "sha256": "f354eb3078010cd4414251302e37852b9198caa9c9234e818a19c1570005128d"
+    },
+    {
+      "path": "sonoblock-regional-v025.js",
+      "bytes": 8587,
+      "sha256": "4eb2aa1372f77adf4c6fe09309e3bd2f03c6795efe8cde82fd896d58b790b7fc"
+    },
+    {
+      "path": "sonoblock-scheduler-v025.js",
+      "bytes": 8457,
+      "sha256": "e20ffeff188649744e8e5ec0034aa8c07dd6f4949b33a77dfb3cd8dc4ee6557e"
+    },
+    {
+      "path": "sonoblock-stability-v025.js",
+      "bytes": 6921,
+      "sha256": "2492da9f0b3605333eb38589354f3db8d1048807b10d0491dd94f9cfb544a523"
+    },
+    {
+      "path": "sonoblock-telemetry-v025.js",
+      "bytes": 5345,
+      "sha256": "848122110b4e23e5d2280e22125f6192d4de382d2bd22398e0e3a87978acd0d2"
+    },
+    {
+      "path": "sonoblock-v027-optimized.js",
+      "bytes": 9689,
+      "sha256": "8bae078cae6b748ea22d5525e0fcbbb35321a775c94041598771d374fb82af06"
+    }
+  ]
+}
