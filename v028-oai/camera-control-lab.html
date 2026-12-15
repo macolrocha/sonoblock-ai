@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1">
+<title>SonoBlock AI - Camera Control Laboratory</title>
+
+<style>
+:root {
+    color-scheme: dark;
+    font-family: system-ui, sans-serif;
+    background: #101719;
+    color: #e7f1f0;
+}
+* { box-sizing: border-box; }
+body {
+    margin: auto;
+    max-width: 960px;
+    padding: 16px;
+}
+h1 { font-size: 22px; color: #52d7be; }
+h2 { font-size: 16px; }
+p { line-height: 1.5; }
+small { color: #a9bfbd; }
+.panel {
+    background: #1b2529;
+    border: 1px solid #354447;
+    border-radius: 12px;
+    padding: 14px;
+    margin: 12px 0;
+}
+video {
+    display: block;
+    width: 100%;
+    height: min(42vh, 420px);
+    object-fit: contain;
+    background: #000;
+    border-radius: 8px;
+}
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+button {
+    min-height: 46px;
+    border: 1px solid #48625e;
+    border-radius: 8px;
+    background: #243b39;
+    color: #efffff;
+    font-size: 14px;
+    padding: 10px;
+    cursor: pointer;
+}
+button:disabled {
+    opacity: .38;
+    cursor: default;
+}
+.primary { background: #167d70; }
+.stop { background: #713b39; }
+.metric {
+    font-size: 20px;
+    font-weight: bold;
+    margin-top: 4px;
+}
+.scroll { overflow-x: auto; }
+table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 12px;
+}
+td, th {
+    padding: 10px;
+    text-align: left;
+    border-bottom: 1px solid #354447;
+    white-space: nowrap;
+}
+pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 11px;
+}
+.warning {
+    color: #f4cc82;
+    font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>SONOBLOCK AI</h1>
+
+<p>
+    V028-OAI<br>
+    Camera Control Laboratory R03
+</p>
+
+<p class="warning">
+    Ambiente experimental. Nao utilizar para decisoes clinicas.
+    Nenhuma imagem sera gravada ou transmitida.
+</p>
+
+<section class="panel">
+
+    <video id="preview"
+           autoplay muted playsinline></video>
+
+    <p id="status" role="status" aria-live="polite">
+        Camera desligada
+    </p>
+
+    <small>Estado: <span id="state">idle</span></small>
+
+    <div class="grid">
+        <button id="start" class="primary">
+            Iniciar camera
+        </button>
+        <button id="stop" class="stop" disabled>
+            Encerrar camera
+        </button>
+    </div>
+
+</section>
+
+<section class="panel">
+
+    <h2>Configuracao de referencia</h2>
+
+    <div class="grid">
+
+        <div>
+            <small>Resolucao</small>
+            <div class="metric" id="resolution">N/D</div>
+        </div>
+
+        <div>
+            <small>FPS informado</small>
+            <div class="metric" id="fps">N/D</div>
+        </div>
+
+    </div>
+
+    <p>
+        Orientacao:
+        <span id="orientation">N/D</span>
+    </p>
+
+</section>
+
+<section class="panel">
+
+    <h2>Perfis experimentais</h2>
+
+    <p>
+        Mantenha o celular imovel e na mesma orientacao
+        durante cada teste.
+    </p>
+
+    <div class="grid">
+
+        <button data-test="BASELINE" disabled>
+            Baseline
+        </button>
+
+        <button data-test="HD_30" disabled>
+            HD - 30 FPS
+        </button>
+
+        <button data-test="FHD_30" disabled>
+            Full HD - 30 FPS
+        </button>
+
+        <button data-test="QHD_30" disabled>
+            QHD - 30 FPS
+        </button>
+
+        <button data-test="UHD_30" disabled>
+            4K - 30 FPS
+        </button>
+
+        <button data-test="FHD_60" disabled>
+            Full HD - 60 FPS
+        </button>
+
+        <button id="zoom" data-test="ZOOM" disabled>
+            Zoom 1.5x
+        </button>
+
+        <button id="whitebalance"
+                data-test="WHITE_BALANCE" disabled>
+            Balanco de branco manual
+        </button>
+
+    </div>
+
+    <p><small id="focus"></small></p>
+
+</section>
+
+<section class="panel">
+
+    <h2>Resultados</h2>
+
+    <div class="scroll">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Teste</th>
+                    <th>Solicitacao</th>
+                    <th>Correspondencia</th>
+                    <th>Resolucao</th>
+                    <th>FPS medido</th>
+                    <th>Restaurado</th>
+                </tr>
+            </thead>
+
+            <tbody id="results"></tbody>
+
+        </table>
+
+    </div>
+
+    <details>
+        <summary>Ultimo resultado detalhado</summary>
+        <pre id="details"></pre>
+    </details>
+
+</section>
+
+<section class="panel">
+
+    <div class="grid">
+
+        <button id="export" class="primary" disabled>
+            Exportar JSON
+        </button>
+
+        <button id="release" disabled>
+            Liberar relatorio
+        </button>
+
+    </div>
+
+    <p class="warning">
+        Salve o relatorio antes de liberar os dados
+        ou fechar a pagina.
+    </p>
+
+</section>
+
+<script>
+
+(function (root) {
+    "use strict";
+
+    const VERSION = "V028-OAI";
+    const STAGE = "10CS-OAI-E2-A5-A5-R01-A2";
+    const CONTROL_REVISION = "R03";
+    const CONSTRAINT_TIMEOUT_MS = 8000;
+
+    const PROFILES = Object.freeze({
+        HD_30: Object.freeze([1280, 720, 30]),
+        FHD_30: Object.freeze([1920, 1080, 30]),
+        QHD_30: Object.freeze([2560, 1440, 30]),
+        UHD_30: Object.freeze([3840, 2160, 30]),
+        FHD_60: Object.freeze([1920, 1080, 60])
+    });
+
+    const FIELDS = Object.freeze([
+        "width",
+        "height",
+        "aspectRatio",
+        "frameRate",
+        "facingMode",
+        "zoom",
+        "whiteBalanceMode",
+        "focusDistance",
+        "torch"
+    ]);
+
+    function clone(value) {
+        return JSON.parse(JSON.stringify(value));
+    }
+
+    function finite(value) {
+        return typeof value === "number"
+            && Number.isFinite(value);
+    }
+
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function sanitize(value) {
+
+        if (Array.isArray(value)) {
+            return value.map(sanitize);
+        }
+
+        if (value && typeof value === "object") {
+
+            const result = Object.create(null);
+
+            for (const [key, item] of Object.entries(value)) {
+
+                if ([
+                    "deviceId",
+                    "groupId",
+                    "label",
+                    "__proto__",
+                    "constructor",
+                    "prototype"
+                ].includes(key)) {
+                    continue;
+                }
+
+                result[key] = sanitize(item);
+            }
+
+            return result;
+        }
+
+        return value;
+    }
+
+    function readSettings(track) {
+
+        const raw = track.getSettings();
+        const result = {};
+
+        for (const key of FIELDS) {
+            if (Object.hasOwn(raw, key)) {
+                result[key] = raw[key];
+            }
+        }
+
+        return result;
+    }
+
+    function assertLive(track) {
+
+        if (
+            !track ||
+            track.kind !== "video" ||
+            track.readyState !== "live"
+        ) {
+            throw new Error("VIDEO_TRACK_NOT_LIVE");
+        }
+    }
+
+    function buildResolution(name, orientation) {
+
+        if (!Object.hasOwn(PROFILES, name)) {
+            throw new Error("UNKNOWN_PROFILE");
+        }
+
+        if (!["portrait", "landscape"].includes(orientation)) {
+            throw new Error("UNKNOWN_ORIENTATION");
+        }
+
+        const [w, h, fps] = PROFILES[name];
+
+        return {
+            width: {
+                exact: orientation === "portrait" ? h : w
+            },
+            height: {
+                exact: orientation === "portrait" ? w : h
+            },
+            frameRate: {
+                exact: fps
+            }
+        };
+    }
+
+    function compareSettings(expected, actual) {
+
+        const differences = [];
+
+        for (const [key, value] of Object.entries(expected)) {
+
+            const observed = actual[key];
+
+            let equal;
+
+            if (finite(value) && finite(observed)) {
+
+                const tolerance =
+                    key === "frameRate" ? 0.5 :
+                    key === "zoom" ? 0.01 :
+                    key === "aspectRatio" ? 0.001 :
+                    key === "focusDistance" ? 0.0001 :
+                    0;
+
+                equal = Math.abs(value - observed) <= tolerance;
+
+            } else {
+                equal = value === observed;
+            }
+
+            if (!equal) {
+                differences.push({
+                    parameter: key,
+                    expected: value,
+                    observed: observed ?? null
+                });
+            }
+        }
+
+        return {
+            matches:
+                Object.keys(expected).length > 0 &&
+                differences.length === 0,
+            differences
+        };
+    }
+
+    function expectedFromConstraints(constraints) {
+
+        const result = {};
+
+        for (const [key, value] of Object.entries(constraints)) {
+
+            if (
+                value &&
+                typeof value === "object" &&
+                Object.hasOwn(value, "exact")
+            ) {
+                result[key] = value.exact;
+            }
+        }
+
+        return result;
+    }
+
+    function previewInfo(video) {
+
+        return {
+            width: video.videoWidth || 0,
+            height: video.videoHeight || 0
+        };
+    }
+
+    async function measureFrames(video, durationMs = 2500) {
+
+        if (
+            !finite(durationMs) ||
+            durationMs < 500 ||
+            durationMs > 10000
+        ) {
+            throw new Error("INVALID_MEASUREMENT_DURATION");
+        }
+
+        if (
+            typeof video.requestVideoFrameCallback !== "function" ||
+            typeof video.cancelVideoFrameCallback !== "function"
+        ) {
+            return {
+                available: false,
+                measured_fps: null,
+                reason: "FRAME_CALLBACK_UNAVAILABLE"
+            };
+        }
+
+        return new Promise(resolve => {
+
+            let callbackId = null;
+            let finished = false;
+            let first = null;
+            let last = null;
+            let callbacks = 0;
+            let dimensionsChanged = false;
+            let invalidMetadata = false;
+
+            const initialDimensions = previewInfo(video);
+
+            function finish() {
+
+                if (finished) return;
+
+                finished = true;
+
+                clearTimeout(timer);
+
+                if (callbackId !== null) {
+                    video.cancelVideoFrameCallback(callbackId);
+                }
+
+                const elapsed = first && last
+                    ? (last.time - first.time) / 1000
+                    : 0;
+
+                const presentedDelta = first && last
+                    ? last.frames - first.frames
+                    : 0;
+
+                const mediaElapsed = first && last
+                    ? last.mediaTime - first.mediaTime
+                    : 0;
+
+                const minimumElapsed =
+                    durationMs * 0.90 / 1000;
+
+                const valid =
+                    callbacks >= 5 &&
+                    Number.isFinite(elapsed) &&
+                    elapsed >= minimumElapsed &&
+                    Number.isFinite(presentedDelta) &&
+                    presentedDelta >= callbacks - 1 &&
+                    Number.isFinite(mediaElapsed) &&
+                    mediaElapsed > 0 &&
+                    !dimensionsChanged &&
+                    !invalidMetadata;
+
+                resolve({
+                    available: true,
+                    valid,
+                    callbacks,
+                    requested_duration_ms: durationMs,
+                    minimum_elapsed_seconds: minimumElapsed,
+                    minimum_callbacks: 5,
+                    invalid_metadata: invalidMetadata,
+                    reason: valid ? null :
+                        "INSUFFICIENT_OR_INCONSISTENT_EVIDENCE",
+                    elapsed_seconds: elapsed,
+                    presented_frames_delta: presentedDelta,
+                    measured_fps: valid
+                        ? presentedDelta / elapsed
+                        : null,
+                    callback_fps: valid
+                        ? (callbacks - 1) / elapsed
+                        : null,
+                    media_time_fps:
+                        valid && mediaElapsed > 0
+                        ? presentedDelta / mediaElapsed
+                        : null,
+                    dimensions_changed: dimensionsChanged,
+                    preview: previewInfo(video),
+                    method: "requestVideoFrameCallback"
+                });
+            }
+
+            function onFrame(now, metadata) {
+
+                if (finished) return;
+
+                callbacks += 1;
+
+                const dimensions = previewInfo(video);
+
+                if (
+                    dimensions.width !== initialDimensions.width ||
+                    dimensions.height !== initialDimensions.height
+                ) {
+                    dimensionsChanged = true;
+                }
+
+                const sample = {
+                    time: now,
+                    frames: metadata.presentedFrames,
+                    mediaTime: metadata.mediaTime
+                };
+
+                if (
+                    !Number.isFinite(sample.time) ||
+                    !Number.isInteger(sample.frames) ||
+                    sample.frames < 0 ||
+                    !Number.isFinite(sample.mediaTime) ||
+                    (
+                        last && (
+                            sample.time <= last.time ||
+                            sample.frames <= last.frames ||
+                            sample.mediaTime <= last.mediaTime
+                        )
+                    )
+                ) {
+                    invalidMetadata = true;
+                }
+
+                if (!first) first = sample;
+
+                last = sample;
+
+                if (now - first.time >= durationMs) {
+                    finish();
+                    return;
+                }
+
+                callbackId =
+                    video.requestVideoFrameCallback(onFrame);
+            }
+
+            const timer = setTimeout(
+                finish,
+                durationMs + 1500
+            );
+
+            callbackId =
+                video.requestVideoFrameCallback(onFrame);
+        });
+    }
+
+    class CameraControlLab {
+
+        constructor(track, video) {
+
+            assertLive(track);
+
+            if (typeof track.applyConstraints !== "function") {
+                throw new Error("CONTROL_API_UNAVAILABLE");
+            }
+
+            this.track = track;
+            this.video = video;
+
+            this.baseline = Object.freeze(readSettings(track));
+
+            this.originalConstraints = clone(
+                track.getConstraints()
+            );
+
+            this.capabilities = sanitize(
+                track.getCapabilities()
+            );
+
+            this.supported = sanitize(
+                navigator.mediaDevices.getSupportedConstraints()
+            );
+
+            if (
+                this.baseline.facingMode !== "environment" ||
+                this.baseline.torch !== false
+            ) {
+                throw new Error("UNEXPECTED_CAMERA_BASELINE");
+            }
+
+            this.busy = false;
+            this.blocked = false;
+            this.results = [];
+            this.watchdogFailure = null;
+        }
+
+        assertReady() {
+
+            assertLive(this.track);
+
+            if (this.busy) {
+                throw new Error("TEST_ALREADY_RUNNING");
+            }
+
+            if (this.blocked) {
+                throw new Error("RESTORATION_FAILED");
+            }
+        }
+
+
+        async applyWithWatchdog(constraints, phase) {
+
+            assertLive(this.track);
+
+            if (this.blocked) {
+                throw new Error("CAMERA_SESSION_BLOCKED");
+            }
+
+            let timer = null;
+
+            const timeout = new Promise((resolve, reject) => {
+
+                timer = setTimeout(() => {
+
+                    this.blocked = true;
+
+                    this.watchdogFailure = {
+                        code: "APPLY_CONSTRAINTS_TIMEOUT",
+                        phase,
+                        timeout_ms: CONSTRAINT_TIMEOUT_MS,
+                        restoration_verified: false,
+                        camera_stop_requested: true,
+                        camera_ended: false
+                    };
+
+                    try {
+                        this.track.stop();
+                    } catch (_) {}
+
+                    this.watchdogFailure.camera_ended =
+                        this.track.readyState === "ended";
+
+                    const error = new Error(
+                        "APPLY_CONSTRAINTS_TIMEOUT"
+                    );
+
+                    error.name = "ConstraintTimeoutError";
+
+                    reject(error);
+
+                }, CONSTRAINT_TIMEOUT_MS);
+            });
+
+            try {
+
+                await Promise.race([
+                    Promise.resolve().then(
+                        () => this.track.applyConstraints(constraints)
+                    ),
+                    timeout
+                ]);
+
+            } finally {
+
+                if (timer !== null) {
+                    clearTimeout(timer);
+                }
+            }
+        }
+
+        async restore() {
+
+            try {
+
+                assertLive(this.track);
+
+                await this.applyWithWatchdog(
+                    clone(this.originalConstraints),
+                    "restore_original"
+                );
+
+                await sleep(600);
+
+                let current = readSettings(this.track);
+
+                let comparison = compareSettings(
+                    this.baseline,
+                    current
+                );
+
+                if (!comparison.matches) {
+
+                    const fallback = clone(
+                        this.originalConstraints
+                    );
+
+                    delete fallback.advanced;
+
+                    for (const key of [
+                        "width",
+                        "height",
+                        "frameRate",
+                        "zoom",
+                        "whiteBalanceMode",
+                        "torch",
+                        "facingMode"
+                    ]) {
+
+                        if (
+                            this.supported[key] === true &&
+                            Object.hasOwn(this.baseline, key)
+                        ) {
+                            fallback[key] = {
+                                exact: this.baseline[key]
+                            };
+                        }
+                    }
+
+                    await this.applyWithWatchdog(
+                        fallback,
+                        "restore_fallback"
+                    );
+
+                    await sleep(600);
+
+                    current = readSettings(this.track);
+
+                    comparison = compareSettings(
+                        this.baseline,
+                        current
+                    );
+                }
+
+                const preview = previewInfo(this.video);
+
+                const previewMatches =
+                    preview.width === this.baseline.width &&
+                    preview.height === this.baseline.height;
+
+                const restored =
+                    comparison.matches && previewMatches;
+
+                if (!restored) this.blocked = true;
+
+                return {
+                    restored,
+                    settings: current,
+                    preview,
+                    preview_matches: previewMatches,
+                    differences: comparison.differences
+                };
+
+            } catch (error) {
+
+                this.blocked = true;
+
+                return {
+                    restored: false,
+                    error: error.name
+                };
+            }
+        }
+
+        async run(name, requested) {
+
+            this.assertReady();
+
+            this.busy = true;
+
+            const result = {
+                name,
+                requested: sanitize(requested),
+                started_at: new Date().toISOString(),
+                applied: false,
+                settings_match: false,
+                physical_effect_verified: false,
+                images_saved: false,
+                clinical_use: false
+            };
+
+            try {
+
+                const constraints = {
+                    ...clone(this.originalConstraints),
+                    ...clone(requested)
+                };
+
+                await this.applyWithWatchdog(
+                    constraints,
+                    "apply_experimental"
+                );
+
+                result.applied = true;
+
+                await sleep(800);
+
+                result.settings = readSettings(this.track);
+
+                result.preview = previewInfo(this.video);
+
+                const expected =
+                    name === "BASELINE"
+                    ? clone(this.baseline)
+                    : expectedFromConstraints(requested);
+
+                const comparison = compareSettings(
+                    expected,
+                    result.settings
+                );
+
+                result.settings_match = comparison.matches;
+
+                result.differences = comparison.differences;
+
+                result.preview_matches_settings =
+                    result.preview.width === result.settings.width &&
+                    result.preview.height === result.settings.height;
+
+                result.frame_measurement =
+                    await measureFrames(this.video);
+
+                result.final_settings =
+                    readSettings(this.track);
+
+                result.final_preview =
+                    previewInfo(this.video);
+
+                result.settings_stable = compareSettings(
+                    result.settings,
+                    result.final_settings
+                ).matches;
+
+                result.preview_stable =
+                    result.preview.width === result.final_preview.width &&
+                    result.preview.height === result.final_preview.height;
+
+                result.camera_preserved =
+                    result.final_settings.facingMode === "environment" &&
+                    result.final_settings.torch === false;
+
+            } catch (error) {
+
+                result.error = {
+                    name: error.name,
+                    constraint: error.constraint ?? null
+                };
+
+            } finally {
+
+                result.restoration = this.watchdogFailure
+                    ? {
+                        restored: false,
+                        error: "ConstraintTimeoutError",
+                        watchdog: clone(this.watchdogFailure)
+                    }
+                    : await this.restore();
+
+                if (this.watchdogFailure) {
+
+                    result.watchdog =
+                        clone(this.watchdogFailure);
+
+                    result.restoration.restored = false;
+
+                    result.restoration.watchdog =
+                        clone(this.watchdogFailure);
+                }
+
+                result.completed_at =
+                    new Date().toISOString();
+
+                this.results.push(result);
+
+                this.busy = false;
+            }
+
+            return clone(result);
+        }
+
+        async testBaseline() {
+
+            return this.run("BASELINE", {});
+        }
+
+        async testResolution(name, orientation) {
+
+            return this.run(
+                name + "_" + orientation,
+                buildResolution(name, orientation)
+            );
+        }
+
+        async testZoom(value) {
+
+            if (
+                this.supported.zoom !== true ||
+                !this.capabilities.zoom ||
+                !finite(value) ||
+                value < this.capabilities.zoom.min ||
+                value > this.capabilities.zoom.max
+            ) {
+                throw new Error("ZOOM_NOT_SUPPORTED");
+            }
+
+            return this.run("ZOOM", {
+                zoom: {exact: value}
+            });
+        }
+
+        async testWhiteBalance() {
+
+            if (
+                this.supported.whiteBalanceMode !== true ||
+                !Array.isArray(this.capabilities.whiteBalanceMode) ||
+                !this.capabilities.whiteBalanceMode.includes("manual")
+            ) {
+                throw new Error("WHITE_BALANCE_NOT_SUPPORTED");
+            }
+
+            return this.run("WHITE_BALANCE_MANUAL", {
+                whiteBalanceMode: {exact: "manual"}
+            });
+        }
+
+        async testFocusDistance(value) {
+
+            const range = this.capabilities.focusDistance;
+
+            if (
+                this.supported.focusDistance !== true ||
+                !range ||
+                !finite(range.min) ||
+                !finite(range.max) ||
+                !finite(this.baseline.focusDistance) ||
+                !finite(value) ||
+                value < range.min ||
+                value > range.max
+            ) {
+                throw new Error("FOCUS_DISTANCE_NOT_TESTABLE");
+            }
+
+            return this.run("FOCUS_DISTANCE", {
+                focusDistance: {exact: value}
+            });
+        }
+
+        exportReport() {
+
+            if (this.busy) {
+                throw new Error("TEST_ALREADY_RUNNING");
+            }
+
+            return sanitize({
+                project: "SonoBlock AI",
+                version: VERSION,
+                stage: STAGE,
+                baseline: this.baseline,
+                capabilities: this.capabilities,
+                supported: this.supported,
+                tests: clone(this.results),
+                blocked: this.blocked,
+                control_revision: CONTROL_REVISION,
+                constraint_timeout_ms: CONSTRAINT_TIMEOUT_MS,
+                watchdog_failure: clone(this.watchdogFailure),
+                images_saved: false,
+                clinical_use: false
+            });
+        }
+    }
+
+    const api = Object.freeze({
+        VERSION,
+        STAGE,
+        CONTROL_REVISION,
+        CONSTRAINT_TIMEOUT_MS,
+        PROFILES,
+        CameraControlLab,
+        buildResolution,
+        compareSettings,
+        expectedFromConstraints,
+        measureFrames,
+        sanitize
+    });
+
+    if (typeof module !== "undefined" && module.exports) {
+        module.exports = api;
+    } else {
+        root.SonoBlockCameraControl = api;
+    }
+
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+</script>
+
+<script>
+
+(function () {
+    "use strict";
+
+    const $ = id => document.getElementById(id);
+    const api = window.SonoBlockCameraControl;
+
+    let stream = null;
+    let lab = null;
+    let generation = 0;
+    let state = "idle";
+    let archivedReport = null;
+
+    const video = $("preview");
+
+    function status(message) {
+        $("status").textContent = message;
+    }
+
+    function orientation() {
+
+        return video.videoWidth >= video.videoHeight
+            ? "landscape"
+            : "portrait";
+    }
+
+    function updateControls() {
+
+        $("start").disabled =
+            state !== "idle" &&
+            state !== "stopped";
+
+        $("stop").disabled =
+            state === "idle" ||
+            state === "stopped";
+
+        const ready =
+            state === "ready" &&
+            lab !== null &&
+            !lab.blocked;
+
+        for (const button of
+            document.querySelectorAll("[data-test]")) {
+
+            button.disabled = !ready;
+        }
+
+        if (ready) {
+
+            $("zoom").disabled = !(
+                lab.supported.zoom === true &&
+                lab.capabilities.zoom &&
+                lab.capabilities.zoom.min <= 1.5 &&
+                lab.capabilities.zoom.max >= 1.5
+            );
+
+            $("whitebalance").disabled = !(
+                lab.supported.whiteBalanceMode === true &&
+                Array.isArray(
+                    lab.capabilities.whiteBalanceMode
+                ) &&
+                lab.capabilities.whiteBalanceMode
+                    .includes("manual")
+            );
+        }
+
+        $("export").disabled =
+            state === "starting" ||
+            state === "testing" ||
+            !archivedReport;
+
+        $("release").disabled =
+            state !== "stopped" ||
+            !archivedReport;
+
+        if (archivedReport) {
+            $("start").disabled = true;
+        }
+
+        $("state").textContent = state;
+    }
+
+    function archive(interrupted = false) {
+
+        if (!lab || lab.busy) return;
+
+        const report = lab.exportReport();
+
+        archivedReport = {
+            ...report,
+            laboratory_stage: "10CS-OAI-E2-A5-A4-R02",
+            exported_at: new Date().toISOString(),
+            platform: navigator.platform,
+            user_agent: navigator.userAgent,
+            interrupted,
+            physical_effect_verified: false
+        };
+    }
+
+    function renderBaseline() {
+
+        if (!lab) return;
+
+        const b = lab.baseline;
+
+        $("resolution").textContent =
+            `${b.width} x ${b.height}`;
+
+        $("fps").textContent =
+            String(b.frameRate ?? "N/D");
+
+        $("orientation").textContent =
+            orientation();
+
+        $("focus").textContent =
+            "Distancia de foco: nao testada nesta interface";
+    }
+
+    function stopCamera(message = "Camera encerrada") {
+
+        generation++;
+
+        if (lab) {
+
+            if (!lab.busy) {
+                archive(false);
+            } else {
+
+                archivedReport = {
+                    project: "SonoBlock AI",
+                    version: "V028-OAI",
+                    laboratory_stage: "10CS-OAI-E2-A5-A4-R02",
+                    baseline: api.sanitize(lab.baseline),
+                    tests: api.sanitize(lab.results),
+                    interrupted: true,
+                    incomplete_test_discarded: true,
+                    restoration_verified_for_interruption: false,
+                    images_saved: false,
+                    clinical_use: false
+                };
+            }
+        }
+
+        if (stream) {
+
+            for (const track of stream.getTracks()) {
+                track.stop();
+            }
+        }
+
+        stream = null;
+        lab = null;
+        video.srcObject = null;
+
+        state = "stopped";
+
+        status(message);
+        updateControls();
+    }
+
+    async function startCamera() {
+
+        if (
+            archivedReport ||
+            !["idle", "stopped"].includes(state)
+        ) return;
+
+        const token = ++generation;
+
+        state = "starting";
+
+        updateControls();
+        status("Solicitando camera traseira...");
+
+        try {
+
+            if (
+                !window.isSecureContext ||
+                !navigator.mediaDevices?.getUserMedia
+            ) {
+                throw new Error("CAMERA_API_UNAVAILABLE");
+            }
+
+            const acquired =
+                await navigator.mediaDevices.getUserMedia({
+                    audio: false,
+                    video: {
+                        facingMode: {
+                            ideal: "environment"
+                        }
+                    }
+                });
+
+            if (token !== generation) {
+
+                acquired.getTracks()
+                    .forEach(track => track.stop());
+
+                return;
+            }
+
+            stream = acquired;
+
+            const track = stream.getVideoTracks()[0];
+
+            if (!track) {
+                throw new Error("NO_VIDEO_TRACK");
+            }
+
+            track.addEventListener("ended", () => {
+
+                if (token === generation) {
+
+                    stopCamera(
+                        "Camera interrompida pelo sistema"
+                    );
+                }
+            });
+
+            video.srcObject = stream;
+
+            await video.play();
+
+            if (token !== generation) return;
+
+            if (
+                track.readyState !== "live" ||
+                !video.videoWidth ||
+                !video.videoHeight
+            ) {
+                throw new Error("PREVIEW_NOT_READY");
+            }
+
+            lab = new api.CameraControlLab(
+                track,
+                video
+            );
+
+            if (
+                lab.baseline.width !== video.videoWidth ||
+                lab.baseline.height !== video.videoHeight
+            ) {
+                throw new Error("BASELINE_PREVIEW_MISMATCH");
+            }
+
+            state = "ready";
+
+            renderBaseline();
+
+            status(
+                "Camera pronta. Mantenha a orientacao durante o teste."
+            );
+
+            updateControls();
+
+        } catch (error) {
+
+            if (token !== generation) return;
+
+            stopCamera(
+                "Falha ao iniciar: " + error.name
+            );
+        }
+    }
+
+    function appendResult(result) {
+
+        const row = document.createElement("tr");
+
+        const values = [
+
+            result.name,
+
+            result.applied
+                ? "Aceita"
+                : "Recusada",
+
+            result.settings_match
+                ? "Sim"
+                : "Nao",
+
+            result.preview
+                ? `${result.preview.width} x ${result.preview.height}`
+                : "N/D",
+
+            Number.isFinite(
+                result.frame_measurement?.measured_fps
+            )
+                ? result.frame_measurement.measured_fps
+                    .toFixed(2)
+                : "N/D",
+
+            result.restoration?.restored
+                ? "Sim"
+                : "Nao"
+        ];
+
+        for (const value of values) {
+
+            const td = document.createElement("td");
+
+            td.textContent = value;
+
+            row.appendChild(td);
+        }
+
+        $("results").appendChild(row);
+
+        $("details").textContent =
+            JSON.stringify(result, null, 2);
+    }
+
+    async function runTest(name) {
+
+        if (
+            state !== "ready" ||
+            !lab ||
+            lab.blocked
+        ) return;
+
+        const token = generation;
+        const activeLab = lab;
+
+        state = "testing";
+
+        updateControls();
+
+        status("Executando " + name + "...");
+
+        try {
+
+            let result;
+
+            if (name === "BASELINE") {
+
+                result = await activeLab.testBaseline();
+
+            } else if (name === "ZOOM") {
+
+                result = await activeLab.testZoom(1.5);
+
+            } else if (name === "WHITE_BALANCE") {
+
+                result =
+                    await activeLab.testWhiteBalance();
+
+            } else {
+
+                result =
+                    await activeLab.testResolution(
+                        name,
+                        orientation()
+                    );
+            }
+
+            if (
+                token !== generation ||
+                activeLab !== lab
+            ) return;
+
+            appendResult(result);
+
+            archive(false);
+
+            if (
+                activeLab.blocked ||
+                !result.restoration?.restored
+            ) {
+
+                stopCamera(
+                    "Restauracao falhou. Camera encerrada."
+                );
+
+                return;
+            }
+
+            state = "ready";
+
+            status(
+                "Teste concluido. Configuracao restaurada."
+            );
+
+        } catch (error) {
+
+            if (token !== generation) return;
+
+            if (activeLab.blocked) {
+
+                stopCamera(
+                    "Falha de seguranca. Camera encerrada."
+                );
+
+                return;
+            }
+
+            state = "ready";
+
+            status("Teste indisponivel: " + error.message);
+
+        } finally {
+
+            if (token === generation) {
+                updateControls();
+            }
+        }
+    }
+
+    function exportReport() {
+
+        if (
+            !archivedReport ||
+            state === "testing" ||
+            state === "starting"
+        ) return;
+
+        const blob = new Blob(
+            [JSON.stringify(archivedReport, null, 2)],
+            {type: "application/json"}
+        );
+
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = url;
+
+        link.download =
+            "SonoBlock_OAI_Camera_Control_Lab.json";
+
+        document.body.appendChild(link);
+
+        link.click();
+
+        link.remove();
+
+        setTimeout(
+            () => URL.revokeObjectURL(url),
+            5000
+        );
+
+        status(
+            "Exportacao solicitada. Confirme o arquivo salvo."
+        );
+    }
+
+    function releaseReport() {
+
+        if (
+            state !== "stopped" ||
+            !archivedReport
+        ) return;
+
+        if (!window.confirm(
+            "Confirme que salvou o JSON. Liberar relatorio?"
+        )) return;
+
+        archivedReport = null;
+
+        $("results").replaceChildren();
+        $("details").textContent = "";
+        $("resolution").textContent = "N/D";
+        $("fps").textContent = "N/D";
+        $("orientation").textContent = "N/D";
+
+        status("Relatorio liberado. Nova sessao disponivel.");
+
+        updateControls();
+    }
+
+    $("start").addEventListener("click", startCamera);
+
+    $("stop").addEventListener("click", () => {
+        stopCamera();
+    });
+
+    $("export").addEventListener("click", exportReport);
+
+    $("release").addEventListener("click", releaseReport);
+
+    for (const button of
+        document.querySelectorAll("[data-test]")) {
+
+        button.addEventListener("click", () => {
+            runTest(button.dataset.test);
+        });
+    }
+
+    window.addEventListener("pagehide", () => {
+        stopCamera("Pagina encerrada");
+    });
+
+    document.addEventListener(
+        "visibilitychange",
+        () => {
+
+            if (
+                document.hidden &&
+                ["starting", "ready", "testing"]
+                    .includes(state)
+            ) {
+
+                stopCamera(
+                    "Pagina ocultada. Camera encerrada."
+                );
+            }
+        }
+    );
+
+    updateControls();
+
+})();
+
+</script>
+
+</body>
+</html>
