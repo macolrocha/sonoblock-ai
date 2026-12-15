@@ -1,0 +1,429 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport"
+content="width=device-width, initial-scale=1">
+<title>SonoBlock OAI - Camera Diagnostics</title>
+
+<style>
+* { box-sizing: border-box; }
+body {
+    background: #10151c;
+    color: #edf3f8;
+    font-family: system-ui, sans-serif;
+    margin: 0;
+    padding: 18px;
+}
+main { max-width: 760px; margin: auto; }
+h1 { font-size: 23px; margin-bottom: 5px; }
+small { color: #a8bac9; }
+video {
+    width: 100%;
+    background: black;
+    border-radius: 12px;
+    margin: 18px 0;
+    max-height: 48vh;
+}
+button {
+    padding: 13px;
+    border: 0;
+    border-radius: 8px;
+    background: #216b80;
+    color: white;
+    font-size: 15px;
+    margin: 4px 0;
+    width: 100%;
+}
+button:disabled { opacity: .4; }
+#status {
+    padding: 12px;
+    background: #1b2632;
+    border-radius: 8px;
+    margin: 12px 0;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+td, th {
+    padding: 9px 4px;
+    border-bottom: 1px solid #35404a;
+    text-align: left;
+}
+.warning {
+    color: #e9b96b;
+    font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+<main>
+<h1>SonoBlock Optical Intelligence</h1>
+<small>V028-OAI | Diagnostico experimental</small>
+
+<video id="preview" autoplay muted playsinline></video>
+
+<button id="start">Iniciar camera traseira</button>
+<button id="inspect" disabled>Diagnosticar capacidades</button>
+<button id="export" disabled>Exportar diagnostico JSON</button>
+<button id="stop" disabled>Encerrar camera</button>
+
+<div id="status">Aguardando inicializacao.</div>
+
+<p class="warning">
+Uso exclusivamente experimental.
+Nenhum reconhecimento anatomico ativo.
+Nenhuma imagem sera armazenada.
+</p>
+
+<table>
+<thead>
+<tr>
+<th>Parametro</th>
+<th>Capacidade</th>
+<th>Valor atual</th>
+</tr>
+</thead>
+<tbody id="results"></tbody>
+</table>
+
+</main>
+
+<script>
+
+"use strict";
+
+const CAMERA_FIELDS = [
+    "width",
+    "height",
+    "aspectRatio",
+    "frameRate",
+    "facingMode",
+    "resizeMode",
+    "focusMode",
+    "focusDistance",
+    "exposureMode",
+    "exposureTime",
+    "exposureCompensation",
+    "iso",
+    "whiteBalanceMode",
+    "colorTemperature",
+    "zoom",
+    "torch",
+    "brightness",
+    "contrast",
+    "saturation",
+    "sharpness",
+    "powerLineFrequency",
+    "videoStabilization",
+    "hdr"
+];
+
+function sanitize(value) {
+    if (Array.isArray(value)) {
+        return value.map(sanitize);
+    }
+
+    if (value && typeof value === "object") {
+        const out = {};
+
+        for (const [key, val] of Object.entries(value)) {
+            if ([
+                "deviceId",
+                "groupId",
+                "label"
+            ].includes(key)) continue;
+
+            out[key] = sanitize(val);
+        }
+
+        return out;
+    }
+
+    return value;
+}
+
+function safeRead(target, method) {
+    if (!target || typeof target[method] !== "function") {
+        return {
+            available: false,
+            data: {},
+            error: "API unavailable"
+        };
+    }
+
+    try {
+        return {
+            available: true,
+            data: sanitize(target[method]()),
+            error: null
+        };
+    } catch (err) {
+        return {
+            available: false,
+            data: {},
+            error: err.name
+        };
+    }
+}
+
+function inspectFields(supported, capabilities, settings) {
+    return CAMERA_FIELDS.map(name => {
+        const declared = Object.hasOwn(capabilities, name);
+        const reported = Object.hasOwn(settings, name);
+
+        return {
+            parameter: name,
+            browser_supported: supported[name] === true,
+            device_capability_reported: declared,
+            current_setting_reported: reported,
+            capability: declared ? capabilities[name] : null,
+            current: reported ? settings[name] : null,
+            manual_control_verified: false
+        };
+    });
+}
+
+function diagnoseTrack(track) {
+    if (!track || track.kind !== "video") {
+        throw new Error("Video track required");
+    }
+
+    if (track.readyState !== "live") {
+        throw new Error("Active camera required");
+    }
+
+    const supported = safeRead(
+        navigator.mediaDevices,
+        "getSupportedConstraints"
+    );
+
+    const capabilities = safeRead(
+        track,
+        "getCapabilities"
+    );
+
+    const settings = safeRead(
+        track,
+        "getSettings"
+    );
+
+    const constraints = safeRead(
+        track,
+        "getConstraints"
+    );
+
+    return {
+        project: "SonoBlock AI",
+        version: "V028-OAI",
+        stage: "10CS-OAI-E2-A1",
+        created_at: new Date().toISOString(),
+        secure_context: window.isSecureContext,
+        platform: navigator.platform || null,
+        user_agent: navigator.userAgent,
+        supported_constraints: supported,
+        capabilities: capabilities,
+        settings: settings,
+        constraints: constraints,
+        parameters: inspectFields(
+            supported.data,
+            capabilities.data,
+            settings.data
+        ),
+        manual_controls_tested: false,
+        manual_controls_applied: false,
+        images_saved: false,
+        clinical_use: false
+    };
+}
+
+window.SonoBlockCameraDiagnostics = Object.freeze({
+    diagnoseTrack,
+    inspectFields,
+    sanitize,
+    CAMERA_FIELDS: Object.freeze([...CAMERA_FIELDS])
+});
+
+</script>
+
+<script>
+"use strict";
+
+let stream = null;
+let report = null;
+let generation = 0;
+
+const $ = id => document.getElementById(id);
+
+function status(text) {
+    $("status").textContent = text;
+}
+
+function stopCamera() {
+    generation++;
+
+    if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+    }
+
+    stream = null;
+    $("preview").srcObject = null;
+
+    $("start").disabled = false;
+    $("inspect").disabled = true;
+    $("stop").disabled = true;
+}
+
+$("start").onclick = async () => {
+    stopCamera();
+
+    const token = generation;
+
+    $("start").disabled = true;
+    $("stop").disabled = false;
+    $("export").disabled = true;
+    $("results").replaceChildren();
+
+    report = null;
+
+    try {
+        if (!window.isSecureContext) {
+            throw new Error("HTTPS necessario");
+        }
+
+        if (!navigator.mediaDevices?.getUserMedia) {
+            throw new Error("Camera API indisponivel");
+        }
+
+        const acquired =
+            await navigator.mediaDevices.getUserMedia({
+                audio: false,
+                video: {
+                    facingMode: { ideal: "environment" }
+                }
+            });
+
+        if (token !== generation) {
+            acquired.getTracks().forEach(t => t.stop());
+            return;
+        }
+
+        stream = acquired;
+        $("preview").srcObject = stream;
+
+        await $("preview").play();
+
+        if (token !== generation) return;
+
+        const track = stream.getVideoTracks()[0];
+
+        track.addEventListener("ended", () => {
+            if (token === generation) {
+                stopCamera();
+                status("Camera encerrada pelo dispositivo.");
+            }
+        });
+
+        $("inspect").disabled = false;
+
+        status("Camera ativa. Pronto para diagnostico.");
+
+    } catch (err) {
+        if (token !== generation) return;
+
+        stopCamera();
+        status("Erro: " + err.name + " - " + err.message);
+    }
+};
+
+$("inspect").onclick = () => {
+    try {
+        if (!stream) throw new Error("Camera inativa");
+
+        const track = stream.getVideoTracks()[0];
+
+        report =
+            SonoBlockCameraDiagnostics.diagnoseTrack(track);
+
+        report.preview = {
+            width: $("preview").videoWidth,
+            height: $("preview").videoHeight
+        };
+
+        $("results").replaceChildren();
+
+        for (const row of report.parameters) {
+            const tr = document.createElement("tr");
+
+            const values = [
+                row.parameter,
+                row.device_capability_reported
+                    ? JSON.stringify(row.capability)
+                    : "Nao informado",
+                row.current_setting_reported
+                    ? JSON.stringify(row.current)
+                    : "Nao informado"
+            ];
+
+            for (const value of values) {
+                const td = document.createElement("td");
+                td.textContent = value;
+                tr.appendChild(td);
+            }
+
+            $("results").appendChild(tr);
+        }
+
+        const count = report.parameters.filter(
+            p => p.device_capability_reported
+        ).length;
+
+        $("export").disabled = false;
+
+        status(
+            "Diagnostico concluido. " +
+            count + " capacidades informadas."
+        );
+
+    } catch (err) {
+        status("Erro no diagnostico: " + err.message);
+    }
+};
+
+$("export").onclick = () => {
+    if (!report) return;
+
+    const blob = new Blob(
+        [JSON.stringify(report, null, 2)],
+        {type: "application/json"}
+    );
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+
+    a.href = url;
+    a.download =
+        "SonoBlock_OAI_Camera_Diagnostics.json";
+
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+};
+
+$("stop").onclick = () => {
+    stopCamera();
+    status("Camera encerrada.");
+};
+
+window.addEventListener("pagehide", stopCamera);
+</script>
+
+</body>
+</html>
