@@ -1,0 +1,3086 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1">
+<title>SonoBlock AI - Camera Control Laboratory R04</title>
+
+<style>
+:root {
+    color-scheme: dark;
+    font-family: system-ui, sans-serif;
+    background: #101719;
+    color: #e7f1f0;
+}
+* { box-sizing: border-box; }
+body {
+    margin: auto;
+    max-width: 960px;
+    padding: 16px;
+}
+h1 { font-size: 22px; color: #52d7be; }
+h2 { font-size: 16px; }
+p { line-height: 1.5; }
+small { color: #a9bfbd; }
+.panel {
+    background: #1b2529;
+    border: 1px solid #354447;
+    border-radius: 12px;
+    padding: 14px;
+    margin: 12px 0;
+}
+video {
+    display: block;
+    width: 100%;
+    height: min(42vh, 420px);
+    object-fit: contain;
+    background: #000;
+    border-radius: 8px;
+}
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+button {
+    min-height: 46px;
+    border: 1px solid #48625e;
+    border-radius: 8px;
+    background: #243b39;
+    color: #efffff;
+    font-size: 14px;
+    padding: 10px;
+    cursor: pointer;
+}
+button:disabled {
+    opacity: .38;
+    cursor: default;
+}
+.primary { background: #167d70; }
+.stop { background: #713b39; }
+.metric {
+    font-size: 20px;
+    font-weight: bold;
+    margin-top: 4px;
+}
+.scroll { overflow-x: auto; }
+table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 12px;
+}
+td, th {
+    padding: 10px;
+    text-align: left;
+    border-bottom: 1px solid #354447;
+    white-space: nowrap;
+}
+pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 11px;
+}
+.warning {
+    color: #f4cc82;
+    font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+<div class="panel">
+    <strong>V028-OAI | R04 experimental</strong>
+    <p>
+        Diagnostico temporal, geometrico e recuperacao adaptativa.
+        Maximo de duas tentativas de recuperacao.
+        Encerrar a camera interrompe a medicao.
+        Sem uso clinico.
+    </p>
+</div>
+
+<h1>SONOBLOCK AI</h1>
+
+<p>
+    V028-OAI<br>
+    Camera Control Laboratory R03
+</p>
+
+<p class="warning">
+    Ambiente experimental. Nao utilizar para decisoes clinicas.
+    Nenhuma imagem sera gravada ou transmitida.
+</p>
+
+<section class="panel">
+
+    <video id="preview"
+           autoplay muted playsinline></video>
+
+    <p id="status" role="status" aria-live="polite">
+        Camera desligada
+    </p>
+
+    <small>Estado: <span id="state">idle</span></small>
+
+    <div class="grid">
+        <button id="start" class="primary">
+            Iniciar camera
+        </button>
+        <button id="stop" class="stop" disabled>
+            Encerrar camera
+        </button>
+    </div>
+
+</section>
+
+<section class="panel">
+
+    <h2>Configuracao de referencia</h2>
+
+    <div class="grid">
+
+        <div>
+            <small>Resolucao</small>
+            <div class="metric" id="resolution">N/D</div>
+        </div>
+
+        <div>
+            <small>FPS informado</small>
+            <div class="metric" id="fps">N/D</div>
+        </div>
+
+    </div>
+
+    <p>
+        Orientacao:
+        <span id="orientation">N/D</span>
+    </p>
+
+</section>
+
+<section class="panel">
+
+    <h2>Perfis experimentais</h2>
+
+    <p>
+        Mantenha o celular imovel e na mesma orientacao
+        durante cada teste.
+    </p>
+
+    <div class="grid">
+
+        <button data-test="BASELINE" disabled>
+            Baseline
+        </button>
+
+        <button data-test="HD_30" disabled>
+            HD - 30 FPS
+        </button>
+
+        <button data-test="FHD_30" disabled>
+            Full HD - 30 FPS
+        </button>
+
+        <button data-test="QHD_30" disabled>
+            QHD - 30 FPS
+        </button>
+
+        <button data-test="UHD_30" disabled>
+            4K - 30 FPS
+        </button>
+
+        <button data-test="FHD_60" disabled>
+            Full HD - 60 FPS
+        </button>
+
+        <button id="zoom" data-test="ZOOM" disabled>
+            Zoom 1.5x
+        </button>
+
+        <button id="whitebalance"
+                data-test="WHITE_BALANCE" disabled>
+            Balanco de branco manual
+        </button>
+
+    </div>
+
+    <p><small id="focus"></small></p>
+
+</section>
+
+<section class="panel">
+
+    <h2>Resultados</h2>
+
+    <div class="scroll">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Teste</th>
+                    <th>Solicitacao</th>
+                    <th>Correspondencia</th>
+                    <th>Resolucao</th>
+                    <th>FPS medido</th>
+                    <th>Restaurado</th>
+                </tr>
+            </thead>
+
+            <tbody id="results"></tbody>
+
+        </table>
+
+    </div>
+
+    <details>
+        <summary>Ultimo resultado detalhado</summary>
+        <pre id="details"></pre>
+    </details>
+
+</section>
+
+<section class="panel">
+
+    <div class="grid">
+
+        <button id="export" class="primary" disabled>
+            Exportar JSON
+        </button>
+
+        <button id="release" disabled>
+            Liberar relatorio
+        </button>
+
+    </div>
+
+    <p class="warning">
+        Salve o relatorio antes de liberar os dados
+        ou fechar a pagina.
+    </p>
+
+</section>
+
+<script>
+
+(function(root, factory) {
+    const api = factory();
+
+    if (typeof module === "object" && module.exports) {
+        module.exports = api;
+    } else {
+        root.SonoBlockCameraGeometry = api;
+    }
+})(typeof globalThis !== "undefined" ? globalThis : this,
+function() {
+    "use strict";
+
+    const VERSION = "V028-OAI";
+    const REVISION = "R04-A";
+
+    function validDimensions(value) {
+        return Boolean(
+            value &&
+            Number.isSafeInteger(value.width) &&
+            Number.isSafeInteger(value.height) &&
+            value.width > 0 &&
+            value.height > 0 &&
+            Number.isSafeInteger(value.width * value.height)
+        );
+    }
+
+    function orientation(value) {
+        if (!validDimensions(value)) return "unknown";
+
+        if (value.width === value.height) return "square";
+
+        return value.width > value.height
+            ? "landscape"
+            : "portrait";
+    }
+
+    function dimensionsEqual(a, b) {
+        return validDimensions(a) &&
+            validDimensions(b) &&
+            a.width === b.width &&
+            a.height === b.height;
+    }
+
+    function compareGeometry(expected, observed, preview) {
+
+        const valid = validDimensions(expected) &&
+            validDimensions(observed) &&
+            validDimensions(preview);
+
+        const exact = valid &&
+            dimensionsEqual(expected, observed);
+
+        const swapped = valid &&
+            expected.width !== expected.height &&
+            expected.width === observed.height &&
+            expected.height === observed.width;
+
+        const previewMatch = valid &&
+            dimensionsEqual(observed, preview);
+
+        const pixelEquivalent = valid &&
+            expected.width * expected.height ===
+            observed.width * observed.height;
+
+        let classification;
+
+        if (!valid) {
+            classification = "INVALID_DIMENSIONS";
+        } else if (!previewMatch) {
+            classification = "PREVIEW_MISMATCH";
+        } else if (exact) {
+            classification = "EXACT_MATCH";
+        } else if (swapped) {
+            classification = "DIMENSIONS_SWAPPED";
+        } else {
+            classification = "RESOLUTION_MISMATCH";
+        }
+
+        return {
+            classification,
+            exact_dimensions: Boolean(exact),
+            dimensions_swapped: Boolean(swapped),
+            pixel_count_equivalent: Boolean(pixelEquivalent),
+            preview_matches: Boolean(previewMatch),
+            expected_orientation: orientation(expected),
+            observed_orientation: orientation(observed),
+            preview_orientation: orientation(preview),
+            dimension_match:
+                classification === "EXACT_MATCH",
+            physical_geometry_verified: false
+        };
+    }
+
+    function compareRestoration(baseline, observed, preview) {
+
+        const geometry = compareGeometry(
+            baseline, observed, preview
+        );
+
+        const fields = [
+            "aspectRatio",
+            "frameRate",
+            "facingMode",
+            "zoom",
+            "whiteBalanceMode",
+            "focusDistance",
+            "torch"
+        ];
+
+        const differences = [];
+
+        for (const key of fields) {
+
+            const expected = baseline?.[key];
+            const actual = observed?.[key];
+
+            if (expected === undefined &&
+                actual === undefined) {
+                continue;
+            }
+
+            if (expected !== actual) {
+                differences.push({
+                    parameter: key,
+                    expected: expected ?? null,
+                    observed: actual ?? null
+                });
+            }
+        }
+
+        const match = geometry.dimension_match &&
+            differences.length === 0;
+
+        return {
+            classification: match
+                ? "EXACT_MATCH"
+                : !geometry.dimension_match
+                    ? "GEOMETRY_MISMATCH"
+                    : "SETTINGS_MISMATCH",
+
+            geometry,
+            differences,
+            restoration_settings_match: match,
+            recovery_required: !match,
+
+            // A certificacao completa depende do controlador,
+            // estabilidade temporal e estado da camera.
+            restoration_certified: false,
+            physical_geometry_verified: false
+        };
+    }
+
+    return Object.freeze({
+        VERSION,
+        REVISION,
+        validDimensions,
+        orientation,
+        compareGeometry,
+        compareRestoration
+    });
+});
+
+</script>
+<script>
+
+(function(root, factory) {
+    const api = factory();
+
+    if (typeof module === "object" && module.exports) {
+        module.exports = api;
+    } else {
+        root.SonoBlockCameraTemporal = api;
+    }
+})(typeof globalThis !== "undefined" ? globalThis : this,
+function() {
+    "use strict";
+
+    const VERSION = "V028-OAI";
+    const REVISION = "R04-B";
+
+    const finite = Number.isFinite;
+
+    function validCounter(x) {
+        return Number.isSafeInteger(x) && x >= 0;
+    }
+
+    function validTime(x) {
+        return finite(x) && x >= 0;
+    }
+
+    function auditField(samples, field, validator) {
+
+        const issues = {
+            missing: 0,
+            invalid: 0,
+            repeated: 0,
+            regressed: 0
+        };
+
+        let previous = null;
+
+        const events = [];
+
+        for (let i = 0; i < samples.length; i++) {
+
+            const value = samples[i]?.[field];
+
+            let issue = null;
+
+            if (value === undefined || value === null) {
+                issue = "missing";
+            } else if (!validator(value)) {
+                issue = "invalid";
+            } else if (previous !== null) {
+
+                if (value === previous) {
+                    issue = "repeated";
+                } else if (value < previous) {
+                    issue = "regressed";
+                }
+            }
+
+            if (issue) {
+
+                issues[issue]++;
+
+                if (events.length < 32) {
+                    events.push({
+                        index: i,
+                        issue,
+                        value: validator(value)
+                            ? value : null,
+                        previous
+                    });
+                }
+            }
+
+            if (validator(value)) previous = value;
+        }
+
+        const valid =
+            samples.length >= 2 &&
+            Object.values(issues).every(x => x === 0);
+
+        const delta = valid
+            ? samples.at(-1)[field] - samples[0][field]
+            : null;
+
+        return {
+            field,
+            valid,
+            delta,
+            issues,
+            events
+        };
+    }
+
+    function compareReportedFps(requested, reported) {
+
+        if (
+            !finite(requested) || requested <= 0 ||
+            !finite(reported) || reported <= 0
+        ) {
+            return {
+                classification: "FPS_UNAVAILABLE",
+                matches: false
+            };
+        }
+
+        const matches =
+            Math.abs(requested - reported) <= 0.5;
+
+        return {
+            classification: matches
+                ? "FPS_MATCH"
+                : "FPS_MISMATCH",
+            matches,
+            requested,
+            reported
+        };
+    }
+
+    function analyzeSamples(
+        samples,
+        durationMs = 2500,
+        dimensionsChanged = false
+    ) {
+
+        if (!Array.isArray(samples)) {
+            throw new Error("INVALID_SAMPLES");
+        }
+
+        if (
+            !finite(durationMs) ||
+            durationMs < 500 ||
+            durationMs > 10000
+        ) {
+            throw new Error("INVALID_MEASUREMENT_DURATION");
+        }
+
+        if (typeof dimensionsChanged !== "boolean") {
+            throw new Error("INVALID_DIMENSION_STATE");
+        }
+
+        const clock = auditField(
+            samples, "time", validTime
+        );
+
+        const counter = auditField(
+            samples, "frames", validCounter
+        );
+
+        const media = auditField(
+            samples, "mediaTime", validTime
+        );
+
+        const elapsed = clock.valid
+            ? clock.delta / 1000
+            : null;
+
+        const enoughCallbacks = samples.length >= 5;
+
+        const enoughTime =
+            finite(elapsed) &&
+            elapsed >= durationMs * 0.90 / 1000;
+
+        const counterConsistent =
+            counter.valid &&
+            counter.delta >= samples.length - 1;
+
+        const stable = !dimensionsChanged;
+
+        const callbackValid =
+            enoughCallbacks && enoughTime && stable;
+
+        const presentationValid =
+            callbackValid && counterConsistent;
+
+        const mediaValid =
+            presentationValid &&
+            media.valid &&
+            media.delta > 0;
+
+        const strictValid =
+            presentationValid && mediaValid;
+
+        const callbackFps = callbackValid
+            ? (samples.length - 1) / elapsed
+            : null;
+
+        const presentationFps = presentationValid
+            ? counter.delta / elapsed
+            : null;
+
+        const mediaFps = mediaValid
+            ? counter.delta / media.delta
+            : null;
+
+        const reasons = [];
+
+        if (!enoughCallbacks) {
+            reasons.push("INSUFFICIENT_CALLBACKS");
+        }
+
+        if (!enoughTime) {
+            reasons.push("INSUFFICIENT_ELAPSED_TIME");
+        }
+
+        if (!clock.valid) {
+            reasons.push("INVALID_CALLBACK_CLOCK");
+        }
+
+        if (!counter.valid) {
+            reasons.push("INVALID_PRESENTED_COUNTER");
+        }
+
+        if (counter.valid && !counterConsistent) {
+            reasons.push("INCONSISTENT_PRESENTED_COUNTER");
+        }
+
+        if (!media.valid) {
+            reasons.push("INVALID_MEDIA_TIME");
+        }
+
+        if (!stable) {
+            reasons.push("DIMENSIONS_CHANGED");
+        }
+
+        return {
+            revision: REVISION,
+            callbacks: samples.length,
+            requested_duration_ms: durationMs,
+            elapsed_seconds: elapsed,
+            dimensions_changed: dimensionsChanged,
+
+            valid: strictValid,
+
+            invalid_metadata:
+                !clock.valid ||
+                !counter.valid ||
+                !media.valid,
+
+            reason: strictValid ? null :
+                "INSUFFICIENT_OR_INCONSISTENT_EVIDENCE",
+
+            diagnostic_reasons: reasons,
+
+            fields: {
+                clock,
+                counter,
+                media
+            },
+
+            channel_validity: {
+                callback: callbackValid,
+                presentation: presentationValid,
+                media: mediaValid
+            },
+
+            diagnostic_fps: {
+                callback: callbackFps,
+                presentation: presentationFps,
+                media: mediaFps
+            },
+
+            // Compatibilidade conservadora com R03.
+            measured_fps: strictValid
+                ? presentationFps : null,
+
+            callback_fps: strictValid
+                ? callbackFps : null,
+
+            media_time_fps: strictValid
+                ? mediaFps : null,
+
+            physical_capture_verified: false
+        };
+    }
+
+    function analyzeLegacy(measurement) {
+
+        const m = measurement || {};
+
+        const usable =
+            Number.isSafeInteger(m.callbacks) &&
+            m.callbacks >= 5 &&
+            finite(m.requested_duration_ms) &&
+            m.requested_duration_ms >= 500 &&
+            m.requested_duration_ms <= 10000 &&
+            finite(m.elapsed_seconds) &&
+            m.elapsed_seconds >=
+                m.requested_duration_ms * 0.90 / 1000 &&
+            validCounter(m.presented_frames_delta) &&
+            m.presented_frames_delta >= m.callbacks - 1 &&
+            m.dimensions_changed === false;
+
+        return {
+            classification:
+                "LEGACY_AGGREGATE_ONLY",
+
+            estimated_presentation_fps: usable
+                ? m.presented_frames_delta /
+                  m.elapsed_seconds
+                : null,
+
+            estimated_callback_fps: usable
+                ? (m.callbacks - 1) /
+                  m.elapsed_seconds
+                : null,
+
+            raw_samples_available: false,
+            specific_invalid_field_identified: false,
+            certified_fps: null,
+            valid: false,
+            physical_capture_verified: false
+        };
+    }
+
+    return Object.freeze({
+        VERSION,
+        REVISION,
+        auditField,
+        compareReportedFps,
+        analyzeSamples,
+        analyzeLegacy
+    });
+});
+
+</script>
+<script>
+
+(function(root, factory) {
+    if (typeof module === "object" && module.exports) {
+        module.exports = factory(
+            require("./sonoblock_camera_temporal_v028.js")
+        );
+    } else {
+        root.SonoBlockCameraFrameCollector = factory(
+            root.SonoBlockCameraTemporal
+        );
+    }
+})(typeof globalThis !== "undefined" ? globalThis : this,
+function(T) {
+    "use strict";
+
+    if (!T || T.REVISION !== "R04-B") {
+        throw new Error("TEMPORAL_DEPENDENCY_UNAVAILABLE");
+    }
+
+    const REVISION = "R04-B-COLLECTOR";
+    const MAX_SAMPLES = 4096;
+
+    function dimensions(video) {
+        return {
+            width: video.videoWidth,
+            height: video.videoHeight
+        };
+    }
+
+    function validDimensions(d) {
+        return Number.isSafeInteger(d.width) &&
+            Number.isSafeInteger(d.height) &&
+            d.width > 0 && d.height > 0;
+    }
+
+    function sameDimensions(a,b) {
+        return a.width === b.width &&
+            a.height === b.height;
+    }
+
+    // Preservar a natureza de valores invalidos
+    // sem permitir perda silenciosa durante JSON.stringify.
+
+    function encodeValue(value) {
+
+        if (value === undefined) {
+            return {kind:"undefined", value:null};
+        }
+
+        if (value === null) {
+            return {kind:"null", value:null};
+        }
+
+        if (typeof value === "number") {
+
+            if (!Number.isFinite(value)) {
+                return {
+                    kind:"nonfinite",
+                    value:String(value)
+                };
+            }
+
+            return {kind:"number",value};
+        }
+
+        return {
+            kind:"unexpected_type",
+            value:typeof value
+        };
+    }
+
+    async function collectFrames(
+        video,
+        durationMs = 2500,
+        options = {}
+    ) {
+
+        if (
+            !Number.isFinite(durationMs) ||
+            durationMs < 500 ||
+            durationMs > 10000
+        ) {
+            throw new Error("INVALID_MEASUREMENT_DURATION");
+        }
+
+        const signal = options.signal;
+
+        if (
+            signal != null &&
+            (
+                typeof signal.addEventListener !== "function" ||
+                typeof signal.removeEventListener !== "function"
+            )
+        ) {
+            throw new Error("INVALID_ABORT_SIGNAL");
+        }
+
+        if (
+            !video ||
+            typeof video.requestVideoFrameCallback !== "function" ||
+            typeof video.cancelVideoFrameCallback !== "function"
+        ) {
+            return {
+                revision:REVISION,
+                available:false,
+                valid:false,
+                measured_fps:null,
+                reason:"FRAME_CALLBACK_UNAVAILABLE",
+                raw_samples:[],
+                physical_capture_verified:false
+            };
+        }
+
+        const initial = dimensions(video);
+
+        if (!validDimensions(initial)) {
+            return {
+                revision:REVISION,
+                available:true,
+                valid:false,
+                measured_fps:null,
+                reason:"INVALID_INITIAL_DIMENSIONS",
+                raw_samples:[],
+                physical_capture_verified:false
+            };
+        }
+
+        return new Promise(resolve => {
+
+            const samples = [];
+            const raw = [];
+
+            let pending = null;
+            let timer = null;
+            let finished = false;
+            let dimensionsChanged = false;
+            let firstClock = null;
+            let finalDimensions = initial;
+
+            function finish(reason) {
+
+                if (finished) return;
+                finished = true;
+
+                clearTimeout(timer);
+
+                if (signal) {
+                    signal.removeEventListener(
+                        "abort", onAbort
+                    );
+                }
+
+                let cleanupError = false;
+
+                if (pending !== null) {
+                    try {
+                        video.cancelVideoFrameCallback(pending);
+                    } catch(e) {
+                        cleanupError = true;
+                    }
+                }
+
+                pending = null;
+
+                try {
+                    finalDimensions = dimensions(video);
+
+                    if (!sameDimensions(
+                        initial,finalDimensions
+                    )) {
+                        dimensionsChanged = true;
+                    }
+                } catch(e) {
+                    dimensionsChanged = true;
+                }
+
+                const analysis = T.analyzeSamples(
+                    samples,
+                    durationMs,
+                    dimensionsChanged
+                );
+
+                const complete =
+                    reason === "DURATION_REACHED" &&
+                    !cleanupError;
+
+                const valid =
+                    complete && analysis.valid;
+
+                const delta = analysis.fields.counter.valid
+                    ? analysis.fields.counter.delta
+                    : null;
+
+                resolve({
+                    ...analysis,
+
+                    collector_revision:REVISION,
+                    available:true,
+                    valid,
+
+                    reason:valid ? null :
+                        !complete
+                            ? reason === "DURATION_REACHED"
+                                ? "CALLBACK_CLEANUP_ERROR"
+                                : reason
+                            : analysis.reason,
+
+                    completion_reason:reason,
+                    collection_complete:complete,
+                    cleanup_error:cleanupError,
+
+                    measured_fps:valid
+                        ? analysis.measured_fps : null,
+
+                    callback_fps:valid
+                        ? analysis.callback_fps : null,
+
+                    media_time_fps:valid
+                        ? analysis.media_time_fps : null,
+
+                    presented_frames_delta:delta,
+
+                    minimum_elapsed_seconds:
+                        durationMs * 0.90 / 1000,
+
+                    minimum_callbacks:5,
+
+                    initial_dimensions:initial,
+                    preview:finalDimensions,
+
+                    method:"requestVideoFrameCallback",
+                    raw_samples:raw,
+                    raw_sample_count:raw.length,
+
+                    raw_sample_limit:MAX_SAMPLES,
+
+                    images_saved:false,
+                    physical_capture_verified:false
+                });
+            }
+
+            function onAbort() {
+                finish("MEASUREMENT_ABORTED");
+            }
+
+            function schedule() {
+
+                if (finished) return;
+
+                try {
+                    pending =
+                        video.requestVideoFrameCallback(
+                            onFrame
+                        );
+                } catch(e) {
+                    finish("CALLBACK_REGISTRATION_ERROR");
+                }
+            }
+
+            function onFrame(now,metadata) {
+
+                if (finished) return;
+
+                pending = null;
+
+                try {
+
+                    const d = dimensions(video);
+
+                    if (!sameDimensions(initial,d)) {
+                        dimensionsChanged = true;
+                    }
+
+                    const sample = {
+                        time:now,
+                        frames:metadata?.presentedFrames,
+                        mediaTime:metadata?.mediaTime
+                    };
+
+                    samples.push(sample);
+
+                    raw.push({
+                        index:samples.length - 1,
+                        time:encodeValue(sample.time),
+                        frames:encodeValue(sample.frames),
+                        mediaTime:encodeValue(
+                            sample.mediaTime
+                        ),
+                        width:d.width,
+                        height:d.height
+                    });
+
+                    if (
+                        firstClock === null &&
+                        Number.isFinite(now)
+                    ) {
+                        firstClock = now;
+                    }
+
+                    if (
+                        firstClock !== null &&
+                        Number.isFinite(now) &&
+                        now - firstClock >= durationMs
+                    ) {
+                        finish("DURATION_REACHED");
+                        return;
+                    }
+
+                    if (samples.length >= MAX_SAMPLES) {
+                        finish("SAMPLE_LIMIT_REACHED");
+                        return;
+                    }
+
+                    schedule();
+
+                } catch(e) {
+                    finish("CALLBACK_PROCESSING_ERROR");
+                }
+            }
+
+            if (signal?.aborted) {
+                finish("MEASUREMENT_ABORTED");
+                return;
+            }
+
+            if (signal) {
+                signal.addEventListener(
+                    "abort",onAbort,{once:true}
+                );
+            }
+
+            timer = setTimeout(
+                () => finish("MEASUREMENT_TIMEOUT"),
+                durationMs + 1500
+            );
+
+            schedule();
+        });
+    }
+
+    return Object.freeze({
+        REVISION,
+        MAX_SAMPLES,
+        encodeValue,
+        collectFrames
+    });
+});
+
+</script>
+<script>
+
+(function(root, factory) {
+    if (typeof module === "object" && module.exports) {
+        module.exports = factory(
+            require("./sonoblock_camera_geometry_v028.js")
+        );
+    } else {
+        root.SonoBlockCameraRecovery = factory(
+            root.SonoBlockCameraGeometry
+        );
+    }
+})(typeof globalThis !== "undefined" ? globalThis : this,
+function(G) {
+    "use strict";
+
+    if (!G || G.REVISION !== "R04-A") {
+        throw new Error("GEOMETRY_DEPENDENCY_UNAVAILABLE");
+    }
+
+    const REVISION = "R04-C";
+    const MAX_ATTEMPTS = 2;
+
+    function validRange(value, range) {
+
+        return Number.isFinite(value) &&
+            range &&
+            Number.isFinite(range.min) &&
+            Number.isFinite(range.max) &&
+            range.min <= range.max &&
+            value >= range.min &&
+            value <= range.max;
+    }
+
+    function clone(value) {
+        return JSON.parse(JSON.stringify(value));
+    }
+
+    function decision(action, reason, extra = {}) {
+        return {
+            revision:REVISION,
+            action,
+            reason,
+            constraints:null,
+            camera_command_executed:false,
+            restoration_certified:false,
+            physical_geometry_verified:false,
+            ...extra
+        };
+    }
+
+    function planRecovery(input) {
+
+        if (!input || typeof input !== "object") {
+            return decision("BLOCK","INVALID_INPUT");
+        }
+
+        const {
+            baseline,
+            observed,
+            preview,
+            capabilities = {},
+            supported = {},
+            originalConstraints = {},
+            trackState,
+            watchdogFailure,
+            interrupted,
+            stable,
+            attempts
+        } = input;
+
+        // Prioridade absoluta para estados de seguranca.
+
+        if (watchdogFailure) {
+            return decision("BLOCK","WATCHDOG_FAILURE");
+        }
+
+        if (interrupted === true) {
+            return decision("BLOCK","SESSION_INTERRUPTED");
+        }
+
+        if (trackState !== "live") {
+            return decision("BLOCK","TRACK_NOT_LIVE");
+        }
+
+        if (
+            typeof interrupted !== "boolean" ||
+            typeof stable !== "boolean" ||
+            watchdogFailure !== null
+        ) {
+            return decision("BLOCK","INVALID_SAFETY_STATE");
+        }
+
+        if (
+            !Number.isSafeInteger(attempts) ||
+            attempts < 0 ||
+            attempts > MAX_ATTEMPTS
+        ) {
+            return decision("BLOCK","INVALID_ATTEMPT_COUNT");
+        }
+
+        if (
+            !G.validDimensions(baseline) ||
+            !G.validDimensions(observed) ||
+            !G.validDimensions(preview)
+        ) {
+            return decision("BLOCK","INVALID_DIMENSIONS");
+        }
+
+        const comparison = G.compareRestoration(
+            baseline, observed, preview
+        );
+
+        if (
+            comparison.restoration_settings_match &&
+            stable
+        ) {
+            return decision(
+                "READY_FOR_FINAL_VERIFICATION",
+                "EXACT_STABLE_SETTINGS",
+                {comparison}
+            );
+        }
+
+        if (attempts >= MAX_ATTEMPTS) {
+            return decision(
+                "BLOCK",
+                "RECOVERY_ATTEMPTS_EXHAUSTED",
+                {comparison}
+            );
+        }
+
+        // Primeira tentativa: configuracao original.
+        // Nenhuma alteracao nos parametros originais.
+
+        if (attempts === 0) {
+
+            if (
+                !originalConstraints ||
+                typeof originalConstraints !== "object" ||
+                Array.isArray(originalConstraints)
+            ) {
+                return decision(
+                    "BLOCK",
+                    "INVALID_ORIGINAL_CONSTRAINTS"
+                );
+            }
+
+            return decision(
+                "APPLY_CONSTRAINTS",
+                "RESTORE_ORIGINAL",
+                {
+                    constraints:clone(originalConstraints),
+                    attempt_number:1,
+                    comparison
+                }
+            );
+        }
+
+        // Segunda tentativa: restauracao explicita.
+        // Nao aceitar largura e altura invertidas.
+
+        if (
+            supported.width !== true ||
+            supported.height !== true ||
+            !validRange(
+                baseline.width,capabilities.width
+            ) ||
+            !validRange(
+                baseline.height,capabilities.height
+            )
+        ) {
+            return decision(
+                "BLOCK",
+                "BASELINE_RESOLUTION_NOT_SUPPORTED",
+                {comparison}
+            );
+        }
+
+        if (
+            baseline.torch === true ||
+            observed.torch === true
+        ) {
+            return decision(
+                "BLOCK",
+                "UNEXPECTED_TORCH_STATE",
+                {comparison}
+            );
+        }
+
+        if (
+            !originalConstraints ||
+            typeof originalConstraints !== "object" ||
+            Array.isArray(originalConstraints)
+        ) {
+            return decision(
+                "BLOCK",
+                "INVALID_ORIGINAL_CONSTRAINTS"
+            );
+        }
+
+        const constraints = clone(originalConstraints);
+
+        // Remover alternativas avancadas conflitantes.
+        delete constraints.advanced;
+
+        constraints.width = {exact:baseline.width};
+        constraints.height = {exact:baseline.height};
+
+        const numericFields = [
+            "frameRate",
+            "zoom",
+            "focusDistance"
+        ];
+
+        const modeFields = [
+            "facingMode",
+            "whiteBalanceMode"
+        ];
+
+        const unsupported = [];
+
+        for (const field of numericFields) {
+
+            if (baseline[field] === undefined) continue;
+
+            if (
+                supported[field] === true &&
+                validRange(
+                    baseline[field],capabilities[field]
+                )
+            ) {
+                constraints[field] = {
+                    exact:baseline[field]
+                };
+            } else if (
+                observed[field] !== baseline[field]
+            ) {
+                unsupported.push(field);
+            }
+        }
+
+        for (const field of modeFields) {
+
+            if (baseline[field] === undefined) continue;
+
+            if (
+                supported[field] === true &&
+                Array.isArray(capabilities[field]) &&
+                capabilities[field].includes(
+                    baseline[field]
+                )
+            ) {
+                constraints[field] = {
+                    exact:baseline[field]
+                };
+            } else if (
+                observed[field] !== baseline[field]
+            ) {
+                unsupported.push(field);
+            }
+        }
+
+        if (
+            baseline.aspectRatio !== undefined &&
+            supported.aspectRatio === true &&
+            validRange(
+                baseline.aspectRatio,
+                capabilities.aspectRatio
+            )
+        ) {
+            constraints.aspectRatio = {
+                exact:baseline.aspectRatio
+            };
+        } else {
+            // Dimensoes exatas determinam a proporcao.
+            delete constraints.aspectRatio;
+        }
+
+        if (
+            baseline.torch === false &&
+            supported.torch === true
+        ) {
+            constraints.torch = false;
+        }
+
+        if (unsupported.length) {
+            return decision(
+                "BLOCK",
+                "UNSUPPORTED_BASELINE_PARAMETERS",
+                {unsupported,comparison}
+            );
+        }
+
+        return decision(
+            "APPLY_CONSTRAINTS",
+            "RESTORE_EXACT_BASELINE",
+            {
+                constraints,
+                attempt_number:2,
+                comparison
+            }
+        );
+    }
+
+    return Object.freeze({
+        REVISION,
+        MAX_ATTEMPTS,
+        planRecovery
+    });
+});
+
+</script>
+<script>
+
+(function(root) {
+
+    "use strict";
+
+    const REVISION = "R04-D";
+
+    function isPlainObject(value) {
+
+        if (
+            value === null ||
+            typeof value !== "object" ||
+            Array.isArray(value)
+        ) return false;
+
+        const proto = Object.getPrototypeOf(value);
+
+        return proto === Object.prototype ||
+            proto === null;
+    }
+
+    function canonical(value, seen = new Set()) {
+
+        if (
+            value === null ||
+            typeof value === "string" ||
+            typeof value === "boolean"
+        ) return value;
+
+        if (typeof value === "number") {
+
+            if (!Number.isFinite(value)) {
+                throw new Error("NONFINITE_VALUE");
+            }
+
+            return value;
+        }
+
+        if (
+            !Array.isArray(value) &&
+            !isPlainObject(value)
+        ) {
+            throw new Error("INVALID_VALUE");
+        }
+
+        if (seen.has(value)) {
+            throw new Error("CYCLIC_VALUE");
+        }
+
+        seen.add(value);
+
+        try {
+
+            if (Array.isArray(value)) {
+
+                const output = [];
+
+                for (let i = 0; i < value.length; i++) {
+
+                    if (!Object.hasOwn(value, i)) {
+                        throw new Error("SPARSE_ARRAY");
+                    }
+
+                    output.push(
+                        canonical(value[i], seen)
+                    );
+                }
+
+                return output;
+            }
+
+            const output = Object.create(null);
+
+            for (const key of Object.keys(value).sort()) {
+
+                output[key] = canonical(
+                    value[key], seen
+                );
+            }
+
+            return output;
+
+        } finally {
+
+            seen.delete(value);
+        }
+    }
+
+    function compareConstraints(original, observed) {
+
+        try {
+
+            if (
+                !isPlainObject(original) ||
+                !isPlainObject(observed)
+            ) {
+                throw new Error("INVALID_CONSTRAINT_ROOT");
+            }
+
+            const a = canonical(original);
+            const b = canonical(observed);
+
+            const added = [];
+            const removed = [];
+            const changed = [];
+
+            for (const key of Object.keys(b)) {
+
+                if (!Object.hasOwn(a, key)) {
+
+                    added.push(key);
+
+                } else if (
+                    JSON.stringify(a[key]) !==
+                    JSON.stringify(b[key])
+                ) {
+
+                    changed.push(key);
+                }
+            }
+
+            for (const key of Object.keys(a)) {
+
+                if (!Object.hasOwn(b, key)) {
+                    removed.push(key);
+                }
+            }
+
+            const match =
+                added.length === 0 &&
+                removed.length === 0 &&
+                changed.length === 0;
+
+            return {
+                revision: REVISION,
+                valid: true,
+                match,
+                added,
+                removed,
+                changed,
+                reason: match
+                    ? "CONSTRAINTS_MATCH"
+                    : "CONSTRAINTS_DIVERGED",
+                physical_effect_verified: false
+            };
+
+        } catch (error) {
+
+            return {
+                revision: REVISION,
+                valid: false,
+                match: false,
+                added: [],
+                removed: [],
+                changed: [],
+                reason: error.message,
+                physical_effect_verified: false
+            };
+        }
+    }
+
+    function auditTrack(track, original) {
+
+        try {
+
+            if (
+                !track ||
+                track.readyState !== "live" ||
+                typeof track.getConstraints !== "function"
+            ) {
+                throw new Error("TRACK_UNAVAILABLE");
+            }
+
+            return compareConstraints(
+                original,
+                track.getConstraints()
+            );
+
+        } catch (error) {
+
+            return {
+                revision: REVISION,
+                valid: false,
+                match: false,
+                added: [],
+                removed: [],
+                changed: [],
+                reason: error.message,
+                physical_effect_verified: false
+            };
+        }
+    }
+
+    const api = Object.freeze({
+        REVISION,
+        compareConstraints,
+        auditTrack
+    });
+
+    if (
+        typeof module !== "undefined" &&
+        module.exports
+    ) {
+        module.exports = api;
+    } else {
+        root.SonoBlockCameraConstraints = api;
+    }
+
+})(typeof globalThis !== "undefined"
+    ? globalThis : this);
+
+</script>
+<script>
+
+(function (root) {
+    "use strict";
+
+    const VERSION = "V028-OAI";
+    const STAGE = "10CS-OAI-E2-A5-A5-R01-A2";
+    const CONTROL_REVISION = "R04-A6-A3-A2";
+
+    const ConstraintsR04 =
+        typeof module !== "undefined" && module.exports
+        ? require("./sonoblock_camera_constraints_v028.js")
+        : root.SonoBlockCameraConstraints;
+
+    if (
+        !ConstraintsR04 ||
+        ConstraintsR04.REVISION !== "R04-D"
+    ) {
+        throw new Error("R04D_DEPENDENCY_UNAVAILABLE");
+    }
+    const CONSTRAINT_TIMEOUT_MS = 8000;
+
+    const PROFILES = Object.freeze({
+        HD_30: Object.freeze([1280, 720, 30]),
+        FHD_30: Object.freeze([1920, 1080, 30]),
+        QHD_30: Object.freeze([2560, 1440, 30]),
+        UHD_30: Object.freeze([3840, 2160, 30]),
+        FHD_60: Object.freeze([1920, 1080, 60])
+    });
+
+    const FIELDS = Object.freeze([
+        "width",
+        "height",
+        "aspectRatio",
+        "frameRate",
+        "facingMode",
+        "zoom",
+        "whiteBalanceMode",
+        "focusDistance",
+        "torch"
+    ]);
+
+    function clone(value) {
+        return JSON.parse(JSON.stringify(value));
+    }
+
+    function finite(value) {
+        return typeof value === "number"
+            && Number.isFinite(value);
+    }
+
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function sanitize(value) {
+
+        if (Array.isArray(value)) {
+            return value.map(sanitize);
+        }
+
+        if (value && typeof value === "object") {
+
+            const result = Object.create(null);
+
+            for (const [key, item] of Object.entries(value)) {
+
+                if ([
+                    "deviceId",
+                    "groupId",
+                    "label",
+                    "__proto__",
+                    "constructor",
+                    "prototype"
+                ].includes(key)) {
+                    continue;
+                }
+
+                result[key] = sanitize(item);
+            }
+
+            return result;
+        }
+
+        return value;
+    }
+
+    function readSettings(track) {
+
+        const raw = track.getSettings();
+        const result = {};
+
+        for (const key of FIELDS) {
+            if (Object.hasOwn(raw, key)) {
+                result[key] = raw[key];
+            }
+        }
+
+        return result;
+    }
+
+    function assertLive(track) {
+
+        if (
+            !track ||
+            track.kind !== "video" ||
+            track.readyState !== "live"
+        ) {
+            throw new Error("VIDEO_TRACK_NOT_LIVE");
+        }
+    }
+
+    function buildResolution(name, orientation) {
+
+        if (!Object.hasOwn(PROFILES, name)) {
+            throw new Error("UNKNOWN_PROFILE");
+        }
+
+        if (!["portrait", "landscape"].includes(orientation)) {
+            throw new Error("UNKNOWN_ORIENTATION");
+        }
+
+        const [w, h, fps] = PROFILES[name];
+
+        return {
+            width: {
+                exact: orientation === "portrait" ? h : w
+            },
+            height: {
+                exact: orientation === "portrait" ? w : h
+            },
+            frameRate: {
+                exact: fps
+            }
+        };
+    }
+
+    function compareSettings(expected, actual) {
+
+        const differences = [];
+
+        for (const [key, value] of Object.entries(expected)) {
+
+            const observed = actual[key];
+
+            let equal;
+
+            if (finite(value) && finite(observed)) {
+
+                const tolerance =
+                    key === "frameRate" ? 0.5 :
+                    key === "zoom" ? 0.01 :
+                    key === "aspectRatio" ? 0.001 :
+                    key === "focusDistance" ? 0.0001 :
+                    0;
+
+                equal = Math.abs(value - observed) <= tolerance;
+
+            } else {
+                equal = value === observed;
+            }
+
+            if (!equal) {
+                differences.push({
+                    parameter: key,
+                    expected: value,
+                    observed: observed ?? null
+                });
+            }
+        }
+
+        return {
+            matches:
+                Object.keys(expected).length > 0 &&
+                differences.length === 0,
+            differences
+        };
+    }
+
+    function expectedFromConstraints(constraints) {
+
+        const result = {};
+
+        for (const [key, value] of Object.entries(constraints)) {
+
+            if (
+                value &&
+                typeof value === "object" &&
+                Object.hasOwn(value, "exact")
+            ) {
+                result[key] = value.exact;
+            }
+        }
+
+        return result;
+    }
+
+    function previewInfo(video) {
+
+        return {
+            width: video.videoWidth || 0,
+            height: video.videoHeight || 0
+        };
+    }
+
+
+
+
+    const RecoveryR04 =
+        typeof module === "object" && module.exports
+        ? require("./sonoblock_camera_recovery_v028.js")
+        : root.SonoBlockCameraRecovery;
+
+    if (
+        !RecoveryR04 ||
+        RecoveryR04.REVISION !== "R04-C" ||
+        RecoveryR04.MAX_ATTEMPTS !== 2 ||
+        typeof RecoveryR04.planRecovery !== "function"
+    ) {
+        throw new Error("RECOVERY_DEPENDENCY_UNAVAILABLE");
+    }
+
+    const GeometryR04 =
+        typeof module === "object" && module.exports
+        ? require("./sonoblock_camera_geometry_v028.js")
+        : root.SonoBlockCameraGeometry;
+
+    if (
+        !GeometryR04 ||
+        GeometryR04.REVISION !== "R04-A" ||
+        typeof GeometryR04.compareGeometry !== "function" ||
+        typeof GeometryR04.compareRestoration !== "function"
+    ) {
+        throw new Error("GEOMETRY_DEPENDENCY_UNAVAILABLE");
+    }
+
+    const FrameCollectorR04 =
+        typeof module === "object" && module.exports
+        ? require("./sonoblock_camera_frame_collector_v028.js")
+        : root.SonoBlockCameraFrameCollector;
+
+    if (
+        !FrameCollectorR04 ||
+        FrameCollectorR04.REVISION !== "R04-B-COLLECTOR" ||
+        typeof FrameCollectorR04.collectFrames !== "function"
+    ) {
+        throw new Error("FRAME_COLLECTOR_DEPENDENCY_UNAVAILABLE");
+    }
+
+    async function measureFrames(
+        video,
+        durationMs = 2500,
+        options = {}
+    ) {
+        return FrameCollectorR04.collectFrames(
+            video,
+            durationMs,
+            options
+        );
+    }
+
+    class CameraControlLab {
+
+        constructor(track, video) {
+
+            assertLive(track);
+
+            if (typeof track.applyConstraints !== "function") {
+                throw new Error("CONTROL_API_UNAVAILABLE");
+            }
+
+            this.track = track;
+            this.video = video;
+
+            this.baseline = Object.freeze(readSettings(track));
+
+            this.originalConstraints = clone(
+                track.getConstraints()
+            );
+
+            this.capabilities = sanitize(
+                track.getCapabilities()
+            );
+
+            this.supported = sanitize(
+                navigator.mediaDevices.getSupportedConstraints()
+            );
+
+            if (
+                this.baseline.facingMode !== "environment" ||
+                this.baseline.torch !== false
+            ) {
+                throw new Error("UNEXPECTED_CAMERA_BASELINE");
+            }
+
+            this.busy = false;
+            this.blocked = false;
+            this.results = [];
+            this.watchdogFailure = null;
+            this.measurementAbort = new AbortController();
+            this.interrupted = false;
+        }
+
+        assertReady() {
+
+            assertLive(this.track);
+
+            if (this.busy) {
+                throw new Error("TEST_ALREADY_RUNNING");
+            }
+
+            if (this.blocked) {
+                throw new Error("RESTORATION_FAILED");
+            }
+        }
+
+
+        async applyWithWatchdog(constraints, phase) {
+
+            assertLive(this.track);
+
+            if (this.blocked) {
+                throw new Error("CAMERA_SESSION_BLOCKED");
+            }
+
+            let timer = null;
+
+            const timeout = new Promise((resolve, reject) => {
+
+                timer = setTimeout(() => {
+
+                    this.blocked = true;
+
+                    this.watchdogFailure = {
+                        code: "APPLY_CONSTRAINTS_TIMEOUT",
+                        phase,
+                        timeout_ms: CONSTRAINT_TIMEOUT_MS,
+                        restoration_verified: false,
+                        camera_stop_requested: true,
+                        camera_ended: false
+                    };
+
+                    try {
+                        this.track.stop();
+                    } catch (_) {}
+
+                    this.watchdogFailure.camera_ended =
+                        this.track.readyState === "ended";
+
+                    const error = new Error(
+                        "APPLY_CONSTRAINTS_TIMEOUT"
+                    );
+
+                    error.name = "ConstraintTimeoutError";
+
+                    reject(error);
+
+                }, CONSTRAINT_TIMEOUT_MS);
+            });
+
+            try {
+
+                await Promise.race([
+                    Promise.resolve().then(
+                        () => this.track.applyConstraints(constraints)
+                    ),
+                    timeout
+                ]);
+
+            } finally {
+
+                if (timer !== null) {
+                    clearTimeout(timer);
+                }
+            }
+        }
+
+        cancelMeasurement() {
+
+            this.interrupted = true;
+            this.blocked = true;
+
+            this.measurementAbort.abort();
+        }
+
+        async restore() {
+
+            const history = [];
+            let attempts = 0;
+
+            const snapshot = () => ({
+                settings: readSettings(this.track),
+                preview: previewInfo(this.video)
+            });
+
+            const safe = () =>
+                this.track.readyState === "live" &&
+                !this.watchdogFailure &&
+                !this.blocked &&
+                !this.interrupted;
+
+            const failure = (reason, extra = {}) => {
+
+                this.blocked = true;
+
+                return {
+                    restored: false,
+                    reason,
+                    recovery_attempts: attempts,
+                    recovery_history: history,
+                    physical_geometry_verified: false,
+                    ...extra
+                };
+            };
+
+            const inspect = (current, stable) => {
+
+                const audit =
+                    GeometryR04.compareRestoration(
+                        this.baseline,
+                        current.settings,
+                        current.preview
+                    );
+
+                return {
+                    settings: current.settings,
+                    preview: current.preview,
+                    preview_matches:
+                        audit.geometry.dimension_match,
+                    differences: compareSettings(
+                        this.baseline,
+                        current.settings
+                    ).differences,
+                    geometry: audit.geometry,
+                    geometry_audit: audit,
+                    settings_stable: stable,
+                    constraints_audit:
+                        ConstraintsR04.auditTrack(
+                            this.track,
+                            this.originalConstraints
+                        )
+                };
+            };
+
+            try {
+
+                while (attempts <= RecoveryR04.MAX_ATTEMPTS) {
+
+                    if (!safe()) {
+                        return failure(
+                            "UNSAFE_CAMERA_STATE"
+                        );
+                    }
+
+                    const first = snapshot();
+
+                    await sleep(200);
+
+                    if (!safe()) {
+                        return failure(
+                            "CAMERA_INTERRUPTED"
+                        );
+                    }
+
+                    const current = snapshot();
+
+                    if (
+                        current.settings.torch !== false ||
+                        current.settings.facingMode !==
+                            "environment"
+                    ) {
+                        return failure(
+                            "UNEXPECTED_CAMERA_STATE"
+                        );
+                    }
+
+                    const stable =
+                        JSON.stringify(first.settings) ===
+                            JSON.stringify(current.settings) &&
+                        first.preview.width ===
+                            current.preview.width &&
+                        first.preview.height ===
+                            current.preview.height;
+
+                    const audit = inspect(
+                        current, stable
+                    );
+
+                    let plan = RecoveryR04.planRecovery({
+                        baseline: this.baseline,
+                        observed: current.settings,
+                        preview: current.preview,
+                        capabilities: this.capabilities,
+                        supported: this.supported,
+                        originalConstraints:
+                            this.originalConstraints,
+                        trackState: this.track.readyState,
+                        watchdogFailure: this.watchdogFailure,
+                        interrupted: this.interrupted,
+                        stable,
+                        attempts
+                    });
+
+                    if (!audit.constraints_audit.valid) {
+
+                        return failure(
+                            "CONSTRAINT_AUDIT_INVALID",
+                            audit
+                        );
+                    }
+
+                    if (
+                        plan.action ===
+                            "READY_FOR_FINAL_VERIFICATION" &&
+                        !audit.constraints_audit.match
+                    ) {
+
+                        if (attempts >= 2) {
+
+                            return failure(
+                                "CONSTRAINT_RESTORATION_EXHAUSTED",
+                                audit
+                            );
+                        }
+
+                        plan = {
+                            action: "APPLY_CONSTRAINTS",
+                            reason: "RESIDUAL_CONSTRAINTS",
+                            attempt_number: attempts + 1,
+                            constraints: clone(
+                                this.originalConstraints
+                            )
+                        };
+                    }
+
+                    history.push({
+                        constraints_audit:
+                            audit.constraints_audit,
+                        action: plan.action,
+                        reason: plan.reason,
+                        attempts,
+                        geometry: audit.geometry,
+                        stable
+                    });
+
+                    if (
+                        plan.action ===
+                        "READY_FOR_FINAL_VERIFICATION"
+                    ) {
+
+                        await sleep(300);
+
+                        if (!safe()) {
+                            return failure(
+                                "FINAL_VERIFICATION_INTERRUPTED",
+                                audit
+                            );
+                        }
+
+                        const final = snapshot();
+
+                        const finalAudit = inspect(
+                            final,
+                            JSON.stringify(current.settings) ===
+                                JSON.stringify(final.settings) &&
+                            current.preview.width ===
+                                final.preview.width &&
+                            current.preview.height ===
+                                final.preview.height
+                        );
+
+                        if (
+                            !finalAudit.settings_stable ||
+                            !finalAudit.constraints_audit.valid ||
+                            !finalAudit.constraints_audit.match ||
+                            !finalAudit.geometry_audit
+                                .restoration_settings_match ||
+                            final.settings.torch !== false ||
+                            final.settings.facingMode !==
+                                "environment"
+                        ) {
+                            return failure(
+                                "FINAL_VERIFICATION_FAILED",
+                                finalAudit
+                            );
+                        }
+
+                        return {
+                            restored: true,
+                            ...finalAudit,
+                            recovery_attempts: attempts,
+                            recovery_history: history,
+                            final_verification_passed: true,
+                            physical_geometry_verified: false
+                        };
+                    }
+
+                    if (plan.action === "BLOCK") {
+                        return failure(
+                            plan.reason,
+                            audit
+                        );
+                    }
+
+                    if (
+                        plan.action !== "APPLY_CONSTRAINTS" ||
+                        attempts >= RecoveryR04.MAX_ATTEMPTS ||
+                        plan.attempt_number !== attempts + 1 ||
+                        !plan.constraints ||
+                        !safe()
+                    ) {
+                        return failure(
+                            "INVALID_RECOVERY_PLAN",
+                            audit
+                        );
+                    }
+
+                    attempts++;
+
+                    await this.applyWithWatchdog(
+                        clone(plan.constraints),
+                        attempts === 1
+                            ? "restore_original"
+                            : "restore_fallback"
+                    );
+
+                    await sleep(600);
+                }
+
+                return failure(
+                    "RECOVERY_ATTEMPTS_EXHAUSTED"
+                );
+
+            } catch (error) {
+
+                return failure(
+                    "RECOVERY_EXECUTION_ERROR",
+                    {error: error.name}
+                );
+            }
+        }
+
+        async run(name, requested) {
+
+            this.assertReady();
+
+            this.busy = true;
+
+            const result = {
+                name,
+                requested: sanitize(requested),
+                started_at: new Date().toISOString(),
+                applied: false,
+                settings_match: false,
+                physical_effect_verified: false,
+                images_saved: false,
+                clinical_use: false
+            };
+
+            try {
+
+                const constraints = {
+                    ...clone(this.originalConstraints),
+                    ...clone(requested)
+                };
+
+                await this.applyWithWatchdog(
+                    constraints,
+                    "apply_experimental"
+                );
+
+                result.applied = true;
+
+                await sleep(800);
+
+                result.settings = readSettings(this.track);
+
+                result.preview = previewInfo(this.video);
+
+                const expected =
+                    name === "BASELINE"
+                    ? clone(this.baseline)
+                    : expectedFromConstraints(requested);
+
+                const comparison = compareSettings(
+                    expected,
+                    result.settings
+                );
+
+
+                const expectedGeometry = {
+                    width: expected.width ?? this.baseline.width,
+                    height: expected.height ?? this.baseline.height
+                };
+
+                result.geometry = GeometryR04.compareGeometry(
+                    expectedGeometry,
+                    result.settings,
+                    result.preview
+                );
+
+                result.settings_match = comparison.matches;
+
+                result.differences = comparison.differences;
+
+                result.preview_matches_settings =
+                    result.preview.width === result.settings.width &&
+                    result.preview.height === result.settings.height;
+
+                result.frame_measurement =
+                    await measureFrames(
+                        this.video,
+                        2500,
+                        {signal: this.measurementAbort.signal}
+                    );
+
+                result.final_settings =
+                    readSettings(this.track);
+
+                result.final_preview =
+                    previewInfo(this.video);
+
+
+                result.final_geometry =
+                    GeometryR04.compareGeometry(
+                        expectedGeometry,
+                        result.final_settings,
+                        result.final_preview
+                    );
+
+                result.geometry_stable =
+                    GeometryR04.compareGeometry(
+                        result.settings,
+                        result.final_settings,
+                        result.final_preview
+                    ).dimension_match;
+
+                result.settings_stable = compareSettings(
+                    result.settings,
+                    result.final_settings
+                ).matches;
+
+                result.preview_stable =
+                    result.preview.width === result.final_preview.width &&
+                    result.preview.height === result.final_preview.height;
+
+                result.camera_preserved =
+                    result.final_settings.facingMode === "environment" &&
+                    result.final_settings.torch === false;
+
+            } catch (error) {
+
+                result.error = {
+                    name: error.name,
+                    constraint: error.constraint ?? null
+                };
+
+            } finally {
+
+                result.restoration = this.watchdogFailure
+                    ? {
+                        restored: false,
+                        error: "ConstraintTimeoutError",
+                        watchdog: clone(this.watchdogFailure)
+                    }
+                    : await this.restore();
+
+                if (this.watchdogFailure) {
+
+                    result.watchdog =
+                        clone(this.watchdogFailure);
+
+                    result.restoration.restored = false;
+
+                    result.restoration.watchdog =
+                        clone(this.watchdogFailure);
+                }
+
+                result.completed_at =
+                    new Date().toISOString();
+
+                this.results.push(result);
+
+                this.busy = false;
+            }
+
+            return clone(result);
+        }
+
+        async testBaseline() {
+
+            return this.run("BASELINE", {});
+        }
+
+        async testResolution(name, orientation) {
+
+            return this.run(
+                name + "_" + orientation,
+                buildResolution(name, orientation)
+            );
+        }
+
+        async testZoom(value) {
+
+            if (
+                this.supported.zoom !== true ||
+                !this.capabilities.zoom ||
+                !finite(value) ||
+                value < this.capabilities.zoom.min ||
+                value > this.capabilities.zoom.max
+            ) {
+                throw new Error("ZOOM_NOT_SUPPORTED");
+            }
+
+            return this.run("ZOOM", {
+                zoom: {exact: value}
+            });
+        }
+
+        async testWhiteBalance() {
+
+            if (
+                this.supported.whiteBalanceMode !== true ||
+                !Array.isArray(this.capabilities.whiteBalanceMode) ||
+                !this.capabilities.whiteBalanceMode.includes("manual")
+            ) {
+                throw new Error("WHITE_BALANCE_NOT_SUPPORTED");
+            }
+
+            return this.run("WHITE_BALANCE_MANUAL", {
+                whiteBalanceMode: {exact: "manual"}
+            });
+        }
+
+        async testFocusDistance(value) {
+
+            const range = this.capabilities.focusDistance;
+
+            if (
+                this.supported.focusDistance !== true ||
+                !range ||
+                !finite(range.min) ||
+                !finite(range.max) ||
+                !finite(this.baseline.focusDistance) ||
+                !finite(value) ||
+                value < range.min ||
+                value > range.max
+            ) {
+                throw new Error("FOCUS_DISTANCE_NOT_TESTABLE");
+            }
+
+            return this.run("FOCUS_DISTANCE", {
+                focusDistance: {exact: value}
+            });
+        }
+
+        exportReport() {
+
+            if (this.busy) {
+                throw new Error("TEST_ALREADY_RUNNING");
+            }
+
+            return sanitize({
+                project: "SonoBlock AI",
+                version: VERSION,
+                stage: STAGE,
+                baseline: this.baseline,
+                capabilities: this.capabilities,
+                supported: this.supported,
+                tests: clone(this.results),
+                blocked: this.blocked,
+                control_revision: CONTROL_REVISION,
+                constraint_timeout_ms: CONSTRAINT_TIMEOUT_MS,
+                watchdog_failure: clone(this.watchdogFailure),
+                images_saved: false,
+                clinical_use: false
+            });
+        }
+    }
+
+    const api = Object.freeze({
+        VERSION,
+        STAGE,
+        CONTROL_REVISION,
+        CONSTRAINT_TIMEOUT_MS,
+        PROFILES,
+        CameraControlLab,
+        buildResolution,
+        compareSettings,
+        expectedFromConstraints,
+        measureFrames,
+        sanitize
+    });
+
+    if (typeof module !== "undefined" && module.exports) {
+        module.exports = api;
+    } else {
+        root.SonoBlockCameraControl = api;
+    }
+
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+</script>
+<script>
+
+(function () {
+    "use strict";
+
+    const $ = id => document.getElementById(id);
+    const api = window.SonoBlockCameraControl;
+
+    let stream = null;
+    let lab = null;
+    let generation = 0;
+    let state = "idle";
+    let archivedReport = null;
+
+    const video = $("preview");
+
+    function status(message) {
+        $("status").textContent = message;
+    }
+
+    function orientation() {
+
+        return video.videoWidth >= video.videoHeight
+            ? "landscape"
+            : "portrait";
+    }
+
+    function updateControls() {
+
+        $("start").disabled =
+            state !== "idle" &&
+            state !== "stopped";
+
+        $("stop").disabled =
+            state === "idle" ||
+            state === "stopped";
+
+        const ready =
+            state === "ready" &&
+            lab !== null &&
+            !lab.blocked;
+
+        for (const button of
+            document.querySelectorAll("[data-test]")) {
+
+            button.disabled = !ready;
+        }
+
+        if (ready) {
+
+            $("zoom").disabled = !(
+                lab.supported.zoom === true &&
+                lab.capabilities.zoom &&
+                lab.capabilities.zoom.min <= 1.5 &&
+                lab.capabilities.zoom.max >= 1.5
+            );
+
+            $("whitebalance").disabled = !(
+                lab.supported.whiteBalanceMode === true &&
+                Array.isArray(
+                    lab.capabilities.whiteBalanceMode
+                ) &&
+                lab.capabilities.whiteBalanceMode
+                    .includes("manual")
+            );
+        }
+
+        $("export").disabled =
+            state === "starting" ||
+            state === "testing" ||
+            !archivedReport;
+
+        $("release").disabled =
+            state !== "stopped" ||
+            !archivedReport;
+
+        if (archivedReport) {
+            $("start").disabled = true;
+        }
+
+        $("state").textContent = state;
+    }
+
+    function archive(interrupted = false) {
+
+        if (!lab || lab.busy) return;
+
+        const report = lab.exportReport();
+
+        archivedReport = {
+            ...report,
+            laboratory_stage: "10CS-OAI-E2-A7-A5-R01-A5-A1",
+            exported_at: new Date().toISOString(),
+            platform: navigator.platform,
+            user_agent: navigator.userAgent,
+            interrupted,
+            physical_effect_verified: false
+        };
+    }
+
+    function renderBaseline() {
+
+        if (!lab) return;
+
+        const b = lab.baseline;
+
+        $("resolution").textContent =
+            `${b.width} x ${b.height}`;
+
+        $("fps").textContent =
+            String(b.frameRate ?? "N/D");
+
+        $("orientation").textContent =
+            orientation();
+
+        $("focus").textContent =
+            "Distancia de foco: nao testada nesta interface";
+    }
+
+    function stopCamera(message = "Camera encerrada") {
+
+        generation++;
+
+        if (lab && lab.busy) {
+            lab.cancelMeasurement();
+        }
+
+        if (lab) {
+
+            if (!lab.busy) {
+                archive(false);
+            } else {
+
+                archivedReport = {
+                    project: "SonoBlock AI",
+                    version: "V028-OAI",
+                    control_revision: api.CONTROL_REVISION,
+                    measurement_abort_requested: true,
+                    laboratory_stage: "10CS-OAI-E2-A7-A5-R01-A5-A1",
+                    baseline: api.sanitize(lab.baseline),
+                    tests: api.sanitize(lab.results),
+                    interrupted: true,
+                    incomplete_test_discarded: true,
+                    restoration_verified_for_interruption: false,
+                    images_saved: false,
+                    clinical_use: false
+                };
+            }
+        }
+
+        if (stream) {
+
+            for (const track of stream.getTracks()) {
+                track.stop();
+            }
+        }
+
+        stream = null;
+        lab = null;
+        video.srcObject = null;
+
+        state = "stopped";
+
+        status(message);
+        updateControls();
+    }
+
+    async function startCamera() {
+
+        if (
+            archivedReport ||
+            !["idle", "stopped"].includes(state)
+        ) return;
+
+        const token = ++generation;
+
+        state = "starting";
+
+        updateControls();
+        status("Solicitando camera traseira...");
+
+        try {
+
+            if (
+                !window.isSecureContext ||
+                !navigator.mediaDevices?.getUserMedia
+            ) {
+                throw new Error("CAMERA_API_UNAVAILABLE");
+            }
+
+            const acquired =
+                await navigator.mediaDevices.getUserMedia({
+                    audio: false,
+                    video: {
+                        facingMode: {
+                            ideal: "environment"
+                        }
+                    }
+                });
+
+            if (token !== generation) {
+
+                acquired.getTracks()
+                    .forEach(track => track.stop());
+
+                return;
+            }
+
+            stream = acquired;
+
+            const track = stream.getVideoTracks()[0];
+
+            if (!track) {
+                throw new Error("NO_VIDEO_TRACK");
+            }
+
+            track.addEventListener("ended", () => {
+
+                if (token === generation) {
+
+                    stopCamera(
+                        "Camera interrompida pelo sistema"
+                    );
+                }
+            });
+
+            video.srcObject = stream;
+
+            await video.play();
+
+            if (token !== generation) return;
+
+            if (
+                track.readyState !== "live" ||
+                !video.videoWidth ||
+                !video.videoHeight
+            ) {
+                throw new Error("PREVIEW_NOT_READY");
+            }
+
+            lab = new api.CameraControlLab(
+                track,
+                video
+            );
+
+            if (
+                lab.baseline.width !== video.videoWidth ||
+                lab.baseline.height !== video.videoHeight
+            ) {
+                throw new Error("BASELINE_PREVIEW_MISMATCH");
+            }
+
+            state = "ready";
+
+            renderBaseline();
+
+            status(
+                "Camera pronta. Mantenha a orientacao durante o teste."
+            );
+
+            updateControls();
+
+        } catch (error) {
+
+            if (token !== generation) return;
+
+            stopCamera(
+                "Falha ao iniciar: " + error.name
+            );
+        }
+    }
+
+    function appendResult(result) {
+
+        const row = document.createElement("tr");
+
+        const values = [
+
+            result.name,
+
+            result.applied
+                ? "Aceita"
+                : "Recusada",
+
+            result.settings_match
+                ? "Sim"
+                : "Nao",
+
+            result.preview
+                ? `${result.preview.width} x ${result.preview.height}`
+                : "N/D",
+
+            result.frame_measurement?.valid === true &&
+            Number.isFinite(
+                result.frame_measurement?.measured_fps
+            )
+                ? result.frame_measurement.measured_fps
+                    .toFixed(2)
+                : "N/D",
+
+            result.restoration?.restored
+                ? "Sim"
+                : "Nao"
+        ];
+
+        for (const value of values) {
+
+            const td = document.createElement("td");
+
+            td.textContent = value;
+
+            row.appendChild(td);
+        }
+
+        $("results").appendChild(row);
+
+        const diagnostic = {
+            geometry:
+                result.geometry?.classification ?? "N/D",
+
+            temporal_valid:
+                result.frame_measurement?.valid === true,
+
+            temporal_reason:
+                result.frame_measurement?.reason ?? null,
+
+            recovery_attempts:
+                result.restoration?.recovery_attempts ?? null,
+
+            recovery_reason:
+                result.restoration?.reason ?? null,
+
+            restoration_verified:
+                result.restoration?.restored === true,
+
+            physical_effect_verified: false
+        };
+
+        $("details").textContent =
+            JSON.stringify({
+                diagnostic,
+                result
+            }, null, 2);
+    }
+
+    async function runTest(name) {
+
+        if (
+            state !== "ready" ||
+            !lab ||
+            lab.blocked
+        ) return;
+
+        const token = generation;
+        const activeLab = lab;
+
+        state = "testing";
+
+        updateControls();
+
+        status("Executando " + name + "...");
+
+        try {
+
+            let result;
+
+            if (name === "BASELINE") {
+
+                result = await activeLab.testBaseline();
+
+            } else if (name === "ZOOM") {
+
+                result = await activeLab.testZoom(1.5);
+
+            } else if (name === "WHITE_BALANCE") {
+
+                result =
+                    await activeLab.testWhiteBalance();
+
+            } else {
+
+                result =
+                    await activeLab.testResolution(
+                        name,
+                        orientation()
+                    );
+            }
+
+            if (
+                token !== generation ||
+                activeLab !== lab
+            ) return;
+
+            appendResult(result);
+
+            archive(false);
+
+            if (
+                activeLab.blocked ||
+                !result.restoration?.restored
+            ) {
+
+                stopCamera(
+                    "Restauracao falhou. Camera encerrada."
+                );
+
+                return;
+            }
+
+            state = "ready";
+
+            status(
+                "Teste concluido. Recuperacao: " +
+                String(result.restoration?.recovery_attempts ?? "N/D") +
+                " tentativa(s). Configuracao restaurada."
+            );
+
+        } catch (error) {
+
+            if (token !== generation) return;
+
+            if (activeLab.blocked) {
+
+                stopCamera(
+                    "Falha de seguranca. Camera encerrada."
+                );
+
+                return;
+            }
+
+            state = "ready";
+
+            status("Teste indisponivel: " + error.message);
+
+        } finally {
+
+            if (token === generation) {
+                updateControls();
+            }
+        }
+    }
+
+    function exportReport() {
+
+        if (
+            !archivedReport ||
+            state === "testing" ||
+            state === "starting"
+        ) return;
+
+        const blob = new Blob(
+            [JSON.stringify(archivedReport, null, 2)],
+            {type: "application/json"}
+        );
+
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = url;
+
+        link.download =
+            "SonoBlock_OAI_Camera_Control_Lab_R04.json";
+
+        document.body.appendChild(link);
+
+        link.click();
+
+        link.remove();
+
+        setTimeout(
+            () => URL.revokeObjectURL(url),
+            5000
+        );
+
+        status(
+            "Exportacao solicitada. Confirme o arquivo salvo."
+        );
+    }
+
+    function releaseReport() {
+
+        if (
+            state !== "stopped" ||
+            !archivedReport
+        ) return;
+
+        if (!window.confirm(
+            "Confirme que salvou o JSON. Liberar relatorio?"
+        )) return;
+
+        archivedReport = null;
+
+        $("results").replaceChildren();
+        $("details").textContent = "";
+        $("resolution").textContent = "N/D";
+        $("fps").textContent = "N/D";
+        $("orientation").textContent = "N/D";
+
+        status("Relatorio liberado. Nova sessao disponivel.");
+
+        updateControls();
+    }
+
+    $("start").addEventListener("click", startCamera);
+
+    $("stop").addEventListener("click", () => {
+        stopCamera();
+    });
+
+    $("export").addEventListener("click", exportReport);
+
+    $("release").addEventListener("click", releaseReport);
+
+    for (const button of
+        document.querySelectorAll("[data-test]")) {
+
+        button.addEventListener("click", () => {
+            runTest(button.dataset.test);
+        });
+    }
+
+    window.addEventListener("pagehide", () => {
+        stopCamera("Pagina encerrada");
+    });
+
+    document.addEventListener(
+        "visibilitychange",
+        () => {
+
+            if (
+                document.hidden &&
+                ["starting", "ready", "testing"]
+                    .includes(state)
+            ) {
+
+                stopCamera(
+                    "Pagina ocultada. Camera encerrada."
+                );
+            }
+        }
+    );
+
+    updateControls();
+
+})();
+
+</script>
+
+
+
+</body>
+</html>
